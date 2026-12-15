@@ -1,0 +1,53 @@
+[package]
+name = "lakekeeper-bin"
+resolver = "2"
+version = { workspace = true }
+edition = { workspace = true }
+homepage = { workspace = true }
+repository = { workspace = true }
+rust-version = { workspace = true }
+license = { workspace = true }
+description = """
+This is Lakekeeper, a catalog for Iceberg tables.
+"""
+
+[[bin]]
+name = "lakekeeper"
+path = "src/main.rs"
+
+[features]
+default = []
+all = ["ui"]
+ui = ["dep:lakekeeper-console"]
+open-api = [
+    "lakekeeper-authz-openfga/open-api",
+    "lakekeeper/open-api",
+    "lakekeeper-storage-postgres/open-api",
+]
+
+[dependencies]
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+clap = { version = "^4.5", features = ["derive"] }
+figment = { workspace = true }
+http = { workspace = true }
+lakekeeper = { workspace = true, features = ["s3-signer", "router"] }
+lakekeeper-alloc = { workspace = true }
+lakekeeper-authz-openfga = { workspace = true }
+lakekeeper-console = { git = "https://github.com/lakekeeper/console", rev = "v0.35.0", optional = true }
+lakekeeper-events-kafka = { workspace = true }
+lakekeeper-events-nats = { workspace = true }
+lakekeeper-secrets-kv2 = { workspace = true }
+lakekeeper-storage-postgres = { workspace = true }
+limes = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+tikv-jemallocator = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# "stats" backs the jemalloc gauges published by `lakekeeper-alloc`.
+tikv-jemallocator = { workspace = true, features = ["background_threads", "stats"] }
+
+[dev-dependencies]
+figment = { workspace = true, features = ["test"] }
