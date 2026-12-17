@@ -19,6 +19,7 @@ path = "src/main.rs"
 default = []
 all = ["ui"]
 ui = ["dep:lakekeeper-console"]
+storage-mariadb = ["dep:lakekeeper-storage-mariadb"]
 open-api = [
     "lakekeeper-authz-openfga/open-api",
     "lakekeeper/open-api",
@@ -38,6 +39,7 @@ lakekeeper-console = { git = "https://github.com/lakekeeper/console", rev = "v0.
 lakekeeper-events-kafka = { workspace = true }
 lakekeeper-events-nats = { workspace = true }
 lakekeeper-secrets-kv2 = { workspace = true }
+lakekeeper-storage-mariadb = { path = "../lakekeeper-storage-mariadb", optional = true }
 lakekeeper-storage-postgres = { workspace = true }
 limes = { workspace = true }
 reqwest = { workspace = true }

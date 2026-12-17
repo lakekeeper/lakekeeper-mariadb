@@ -67,6 +67,44 @@ jobs:
 
   test:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - backend: postgres
+            database-url: postgres://postgres:postgres@127.0.0.1:5432/postgres
+          - backend: mariadb
+            database-url: mysql://root:mariadb-test-password@127.0.0.1:3306/lakekeeper
+    env:
+      LAKEKEEPER_TEST_BACKEND: ${{ matrix.backend }}
+      DATABASE_URL: ${{ matrix.database-url }}
+    services:
+      postgres:
+        image: postgres:17.7
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+      mariadb:
+        image: mariadb:13.0.2
+        env:
+          MARIADB_ROOT_PASSWORD: mariadb-test-password
+          MARIADB_ROOT_HOST: "%"
+          MARIADB_DATABASE: lakekeeper
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -74,4 +112,4 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo test --workspace --all-features
+      - run: cargo test --locked --workspace --all-features -- --test-threads=2
