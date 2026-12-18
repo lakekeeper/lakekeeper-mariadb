@@ -5,7 +5,7 @@ CREATE TABLE server (
     open_for_bootstrap BOOLEAN NOT NULL,
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6) NULL ON UPDATE CURRENT_TIMESTAMP(6)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE project (
     project_id VARCHAR(255) NOT NULL PRIMARY KEY,
@@ -13,7 +13,7 @@ CREATE TABLE project (
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6) NULL ON UPDATE CURRENT_TIMESTAMP(6),
     version BIGINT NOT NULL DEFAULT 0
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TRIGGER project_increment_version BEFORE UPDATE ON project FOR EACH ROW
     SET NEW.version = IF(
@@ -24,7 +24,7 @@ CREATE TRIGGER project_increment_version BEFORE UPDATE ON project FOR EACH ROW
 
 CREATE TABLE warehouse (
     warehouse_id UUID NOT NULL DEFAULT (UUID_V7()) PRIMARY KEY,
-    warehouse_name VARCHAR(255) NOT NULL COLLATE utf8mb4_uca1400_as_ci,
+    warehouse_name VARCHAR(255) NOT NULL COLLATE utf8mb4_0900_as_ci,
     storage_profile JSON NOT NULL DEFAULT '{}' CHECK (JSON_VALID(storage_profile)),
     storage_secret_id UUID NULL,
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -51,7 +51,7 @@ CREATE TABLE warehouse (
     CONSTRAINT warehouse_warehouse_id_project_id_idx UNIQUE (warehouse_id, project_id),
     CONSTRAINT warehouse_project_id_fk FOREIGN KEY (project_id) REFERENCES project (project_id) ON UPDATE CASCADE,
     INDEX warehouse_status_idx (status)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TRIGGER warehouse_increment_version BEFORE UPDATE ON warehouse FOR EACH ROW
     SET NEW.version = IF(
@@ -73,7 +73,7 @@ CREATE TABLE namespace (
     namespace_name JSON NOT NULL CHECK (JSON_VALID(namespace_name) AND JSON_TYPE(namespace_name) = 'ARRAY'),
     -- Compact JSON of `namespace_name`, compared case-insensitively: carries uniqueness and
     -- prefix lookups of child namespaces.
-    namespace_path VARCHAR(700) COLLATE utf8mb4_uca1400_as_ci AS (JSON_COMPACT(namespace_name)) STORED,
+    namespace_path VARCHAR(700) COLLATE utf8mb4_0900_as_ci AS (JSON_COMPACT(namespace_name)) STORED,
     namespace_properties JSON NOT NULL CHECK (JSON_VALID(namespace_properties)),
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6) NULL ON UPDATE CURRENT_TIMESTAMP(6),
@@ -86,7 +86,7 @@ CREATE TABLE namespace (
     CONSTRAINT namespace_warehouse_id_fkey FOREIGN KEY (warehouse_id) REFERENCES warehouse (warehouse_id),
     INDEX namespace_namespace_path_idx (namespace_path),
     INDEX namespace_warehouse_depth_created_at_idx (warehouse_id, depth, created_at, namespace_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TRIGGER namespace_increment_version BEFORE UPDATE ON namespace FOR EACH ROW
     SET NEW.version = IF(

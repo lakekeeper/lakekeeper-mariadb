@@ -42,7 +42,7 @@ struct RetriesExhaustedError;
 const MAX_RETRY_BACKOFF: chrono::Duration = chrono::Duration::days(36_500);
 
 /// `IN` over the JSON array of queue names bound at its place.
-const IN_QUEUE_NAMES: &str = "IN (SELECT q COLLATE utf8mb4_bin
+const IN_QUEUE_NAMES: &str = "IN (SELECT q COLLATE utf8mb4_nopad_bin
     FROM JSON_TABLE(?, '$[*]' COLUMNS (q VARCHAR(255) PATH '$')) jq)";
 
 /// `IN` over the JSON array of ids bound at its place.
@@ -52,7 +52,7 @@ const IN_IDS: &str = "IN (SELECT id FROM JSON_TABLE(?, '$[*]' COLUMNS (id CHAR(3
 /// else one under a legacy name. Takes the JSON array of queue names, then the queue name.
 const CONFIGURED_TIMEOUT: &str = "(SELECT cfg.max_time_since_last_heartbeat_micros
     FROM task_config cfg
-    WHERE cfg.queue_name IN (SELECT q COLLATE utf8mb4_bin
+    WHERE cfg.queue_name IN (SELECT q COLLATE utf8mb4_nopad_bin
             FROM JSON_TABLE(?, '$[*]' COLUMNS (q VARCHAR(255) PATH '$')) jq)
         AND cfg.warehouse_key = t.warehouse_key AND cfg.project_id = t.project_id
     ORDER BY cfg.queue_name = ? DESC
@@ -1352,7 +1352,7 @@ pub(crate) async fn cancel_scheduled_tasks(
     select.push_bind(force_delete_running_tasks);
     select.push(") AND (");
     select.push_bind(all_queues);
-    select.push(" OR queue_name IN (SELECT q COLLATE utf8mb4_bin FROM JSON_TABLE(");
+    select.push(" OR queue_name IN (SELECT q COLLATE utf8mb4_nopad_bin FROM JSON_TABLE(");
     select.push_bind(json_list(&names));
     select.push(", '$[*]' COLUMNS (q VARCHAR(255) PATH '$')) jq)) AND ");
     let message = match filter {
@@ -1797,7 +1797,7 @@ pub(crate) async fn list_tasks(
         }
         if let Some(queue_names) = &queue_names {
             let names: Vec<String> = queue_names.iter().map(|n| n.as_str().to_string()).collect();
-            q.push(" AND queue_name IN (SELECT q COLLATE utf8mb4_bin FROM JSON_TABLE(")
+            q.push(" AND queue_name IN (SELECT q COLLATE utf8mb4_nopad_bin FROM JSON_TABLE(")
                 .push_bind(json_list(&names))
                 .push(", '$[*]' COLUMNS (q VARCHAR(255) PATH '$')) jq)");
         }

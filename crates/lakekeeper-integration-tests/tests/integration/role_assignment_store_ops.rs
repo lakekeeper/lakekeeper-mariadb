@@ -537,6 +537,325 @@ async fn wait_for_lock_waiter(pool: &TestPool) {
 
 // ── user→role assignment writes (management API) ───────────────────────
 
+#[sqlx::test]
+async fn exact_identity_user_assignments_and_sync_times(pool: TestPool) {
+    migrate(&pool).await;
+    let state = test_state(&pool);
+    let project_id = make_project(&state).await;
+    let arc_project: ArcProjectId = Arc::new(project_id.clone());
+    let alice: ArcUserId = Arc::new(UserId::try_from("oidc~alice").unwrap());
+    let spaced_alice: ArcUserId = Arc::new(UserId::try_from("oidc~alice ").unwrap());
+    assert_ne!(alice, spaced_alice);
+    assert_eq!(spaced_alice.to_string(), "oidc~alice ");
+    let provider: RoleProviderId = "ldap".parse().unwrap();
+    let ident = Arc::new(RoleIdent::new_unchecked("ldap", "staff"));
+    let dispatcher = lakekeeper::service::events::EventDispatcher::new(vec![]);
+    let first = Backend::sync_user_role_assignments(
+        make_user(&alice, "Alice"),
+        SyncFor::Caller,
+        &project_id,
+        &provider,
+        &[make_role(&ident, "Staff")],
+        state.clone(),
+        &dispatcher,
+    )
+    .await
+    .unwrap();
+    assert_eq!(first.assignments.roles.len(), 1);
+    let staff_id = first.assignments.roles[0].role_id;
+    assert_eq!(first.assignments.roles[0].role_ident, ident);
+    assert_eq!(first.assignments.provider_sync_times.len(), 1);
+    let alice_synced_at = first.assignments.provider_sync_times[0].synced_at;
+
+    let absent = Backend::list_role_assignments_for_user_impl(&spaced_alice, state.clone())
+        .await
+        .unwrap();
+    assert!(absent.roles.is_empty());
+    assert!(absent.provider_sync_times.is_empty());
+
+    provision_user(&state, &spaced_alice, "Alice Spaced").await;
+    provision_user(&state, &alice, "Alice Updated").await;
+    let managed = create_managed_role(&state, &project_id, "Manual Access").await;
+    for user_id in [&alice, &spaced_alice] {
+        let mut t = WriteTransaction::<Backend>::begin(state.clone())
+            .await
+            .unwrap();
+        let added = Backend::add_user_role_assignments(
+            &arc_project,
+            managed,
+            std::slice::from_ref(user_id.as_ref()),
+            &mut t,
+        )
+        .await
+        .unwrap();
+        t.commit().await.unwrap();
+        assert_eq!(added.added, vec![user_id.as_ref().clone()]);
+    }
+    let mut t = WriteTransaction::<Backend>::begin(state.clone())
+        .await
+        .unwrap();
+    let removed = Backend::remove_user_role_assignments(
+        managed,
+        std::slice::from_ref(spaced_alice.as_ref()),
+        &mut t,
+    )
+    .await
+    .unwrap();
+    t.commit().await.unwrap();
+    assert_eq!(removed.removed, vec![spaced_alice.as_ref().clone()]);
+
+    let second = Backend::sync_user_role_assignments(
+        make_user(&spaced_alice, "Alice Spaced"),
+        SyncFor::Caller,
+        &project_id,
+        &provider,
+        &[make_role(&ident, "Staff")],
+        state.clone(),
+        &dispatcher,
+    )
+    .await
+    .unwrap();
+    assert_eq!(second.assignments.roles.len(), 1);
+    assert_eq!(second.assignments.roles[0].role_id, staff_id);
+    assert_eq!(second.assignments.roles[0].role_ident, ident);
+    assert_eq!(second.assignments.provider_sync_times.len(), 1);
+    assert_eq!(
+        second.assignments.provider_sync_times[0].provider_id,
+        provider
+    );
+    let spaced_synced_at = second.assignments.provider_sync_times[0].synced_at;
+    let spaced_state = Backend::list_role_assignments_for_user_impl(&spaced_alice, state.clone())
+        .await
+        .unwrap();
+    assert_eq!(spaced_state.roles.len(), 1);
+    assert_eq!(spaced_state.roles[0].role_id, staff_id);
+    assert_eq!(spaced_state.roles[0].role_ident, ident);
+    assert_eq!(spaced_state.provider_sync_times.len(), 1);
+    assert_eq!(spaced_state.provider_sync_times[0].provider_id, provider);
+    assert_eq!(
+        &*spaced_state.provider_sync_times[0].project_id,
+        &project_id
+    );
+    assert_eq!(
+        spaced_state.provider_sync_times[0].synced_at,
+        spaced_synced_at
+    );
+
+    let mut t = WriteTransaction::<Backend>::begin(state.clone())
+        .await
+        .unwrap();
+    Backend::expire_role_assignment_syncs(
+        &project_id,
+        &provider,
+        std::slice::from_ref(spaced_alice.as_ref()),
+        &mut t,
+    )
+    .await
+    .unwrap();
+    t.commit().await.unwrap();
+    for (user_id, expected_roles, expected_sync) in [
+        (
+            &alice,
+            HashSet::from([managed, staff_id]),
+            Some(alice_synced_at),
+        ),
+        (&spaced_alice, HashSet::from([staff_id]), None),
+    ] {
+        let list = Backend::list_role_assignments_for_user_impl(user_id, state.clone())
+            .await
+            .unwrap();
+        assert_eq!(
+            list.roles.iter().map(|r| r.role_id).collect::<HashSet<_>>(),
+            expected_roles
+        );
+        assert_eq!(
+            list.provider_sync_times.len(),
+            usize::from(expected_sync.is_some())
+        );
+        if let Some(synced_at) = expected_sync {
+            assert_eq!(list.provider_sync_times[0].provider_id, provider);
+            assert_eq!(&*list.provider_sync_times[0].project_id, &project_id);
+            assert_eq!(list.provider_sync_times[0].synced_at, synced_at);
+        }
+    }
+    let cleared = Backend::sync_user_role_assignments(
+        make_user(&spaced_alice, "Alice Spaced"),
+        SyncFor::Caller,
+        &project_id,
+        &provider,
+        &[],
+        state.clone(),
+        &dispatcher,
+    )
+    .await
+    .unwrap();
+    assert!(cleared.assignments.roles.is_empty());
+    assert_eq!(cleared.assignments.provider_sync_times.len(), 1);
+    assert_eq!(
+        cleared.assignments.provider_sync_times[0].provider_id,
+        provider
+    );
+    let mut t = WriteTransaction::<Backend>::begin(state.clone())
+        .await
+        .unwrap();
+    let deleted = Backend::delete_user(spaced_alice.as_ref().clone(), &mut t)
+        .await
+        .unwrap();
+    t.commit().await.unwrap();
+    assert!(deleted.is_some());
+    let survivor = Backend::list_role_assignments_for_user_impl(&alice, state.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        survivor
+            .roles
+            .iter()
+            .map(|r| r.role_id)
+            .collect::<HashSet<_>>(),
+        HashSet::from([managed, staff_id])
+    );
+    assert_eq!(survivor.provider_sync_times.len(), 1);
+    assert_eq!(survivor.provider_sync_times[0].provider_id, provider);
+    assert_eq!(survivor.provider_sync_times[0].synced_at, alice_synced_at);
+}
+
+#[sqlx::test]
+async fn exact_identity_role_member_sync_removes_only_requested_user(pool: TestPool) {
+    migrate(&pool).await;
+    let state = test_state(&pool);
+    let project_id = make_project(&state).await;
+    let ident = Arc::new(RoleIdent::new_unchecked("ldap", "staff"));
+    let role = make_role(&ident, "Staff");
+    let alice: ArcUserId = Arc::new(UserId::try_from("oidc~alice").unwrap());
+    let spaced_alice: ArcUserId = Arc::new(UserId::try_from("oidc~alice ").unwrap());
+    let mut t = WriteTransaction::<Backend>::begin(state.clone())
+        .await
+        .unwrap();
+    let first = Backend::sync_role_members_by_ident(
+        &project_id,
+        &role,
+        &[
+            make_user(&alice, "Alice"),
+            make_user(&spaced_alice, "Alice Spaced"),
+        ],
+        &mut t,
+    )
+    .await
+    .unwrap();
+    t.commit().await.unwrap();
+    assert_eq!(
+        first
+            .added
+            .iter()
+            .map(|u| u.user_id.clone())
+            .collect::<HashSet<_>>(),
+        HashSet::from([alice.clone(), spaced_alice.clone()])
+    );
+    assert!(first.removed.is_empty());
+    let before =
+        Backend::list_role_assignments_for_role_by_ident_impl(&project_id, &ident, state.clone())
+            .await
+            .unwrap()
+            .unwrap();
+    assert_eq!(before.members.len(), 2);
+    assert_eq!(before.last_synced_at, Some(first.synced_at));
+
+    let mut t = WriteTransaction::<Backend>::begin(state.clone())
+        .await
+        .unwrap();
+    let second = Backend::sync_role_members_by_ident(
+        &project_id,
+        &role,
+        &[make_user(&spaced_alice, "Alice Spaced Updated")],
+        &mut t,
+    )
+    .await
+    .unwrap();
+    t.commit().await.unwrap();
+    assert!(second.added.is_empty());
+    assert_eq!(second.removed.len(), 1);
+    assert_eq!(second.removed[0].user_id, alice);
+    let after =
+        Backend::list_role_assignments_for_role_by_ident_impl(&project_id, &ident, state.clone())
+            .await
+            .unwrap()
+            .unwrap();
+    assert_eq!(after.role_id, before.role_id);
+    assert_eq!(after.members.len(), 1);
+    assert_eq!(after.members[0].user_id, spaced_alice);
+    assert_eq!(after.last_synced_at, Some(second.synced_at));
+    let removed = Backend::list_role_assignments_for_user_impl(&alice, state.clone())
+        .await
+        .unwrap();
+    assert!(removed.roles.is_empty());
+    let retained = Backend::list_role_assignments_for_user_impl(&spaced_alice, state.clone())
+        .await
+        .unwrap();
+    assert_eq!(retained.roles.len(), 1);
+    assert_eq!(retained.roles[0].role_id, before.role_id);
+    assert_eq!(retained.roles[0].role_ident, ident);
+}
+
+#[sqlx::test]
+async fn exact_identity_provider_sync_does_not_alias_privileged_source(pool: TestPool) {
+    migrate(&pool).await;
+    let state = test_state(&pool);
+    let project_id = make_project(&state).await;
+    let provider: RoleProviderId = "ldap".parse().unwrap();
+    let admin = Arc::new(RoleIdent::new_unchecked("ldap", "admin"));
+    let spaced_admin = Arc::new(RoleIdent::new_unchecked("ldap", "admin "));
+    let privileged_id = create_external_role(&state, &project_id, "ldap", "admin").await;
+    let alice: ArcUserId = Arc::new(UserId::try_from("oidc~alice").unwrap());
+    let dispatcher = lakekeeper::service::events::EventDispatcher::new(vec![]);
+    let result = Backend::sync_user_role_assignments(
+        make_user(&alice, "Alice"),
+        SyncFor::Caller,
+        &project_id,
+        &provider,
+        &[make_role(&spaced_admin, "Unprivileged External Group")],
+        state.clone(),
+        &dispatcher,
+    )
+    .await
+    .unwrap();
+    assert_eq!(result.assignments.roles.len(), 1);
+    let unprivileged_id = result.assignments.roles[0].role_id;
+    assert_ne!(unprivileged_id, privileged_id);
+    assert_eq!(result.assignments.roles[0].role_ident, spaced_admin);
+    assert_eq!(result.assignments.provider_sync_times.len(), 1);
+    assert_eq!(
+        result.assignments.provider_sync_times[0].provider_id,
+        provider
+    );
+    for (ident, expected_id, expected_members) in [
+        (&admin, privileged_id, Vec::new()),
+        (&spaced_admin, unprivileged_id, vec![alice.clone()]),
+    ] {
+        let role = Backend::list_role_assignments_for_role_by_ident_impl(
+            &project_id,
+            ident,
+            state.clone(),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(role.role_id, expected_id);
+        assert_eq!(
+            role.members
+                .iter()
+                .map(|u| u.user_id.clone())
+                .collect::<Vec<_>>(),
+            expected_members
+        );
+    }
+    let listed = Backend::list_role_assignments_for_user_impl(&alice, state.clone())
+        .await
+        .unwrap();
+    assert_eq!(listed.roles.len(), 1);
+    assert_eq!(listed.roles[0].role_id, unprivileged_id);
+    assert_eq!(listed.roles[0].role_ident, spaced_admin);
+}
+
 /// Adding then removing a user assignment is idempotent: the first add reports
 /// the user, a repeat add reports nothing; the first remove reports the user,
 /// a repeat remove reports nothing. The assignment is visible in the merged

@@ -426,7 +426,7 @@ pub(super) async fn insert_snapshot_refs(
 
     sqlx::query(
         "DELETE FROM table_refs WHERE warehouse_id = ? AND table_id = ?
-         AND table_ref_name NOT IN (SELECT name COLLATE utf8mb4_bin
+         AND table_ref_name NOT IN (SELECT name COLLATE utf8mb4_nopad_bin
              FROM JSON_TABLE(?, '$[*]' COLUMNS (name VARCHAR(255) PATH '$')) j)",
     )
     .bind(*warehouse_id)
@@ -571,7 +571,7 @@ pub(crate) async fn set_table_properties(
     let keys: Vec<&String> = properties.keys().collect();
     sqlx::query(
         "DELETE FROM table_properties WHERE warehouse_id = ? AND table_id = ?
-         AND `key` NOT IN (SELECT k COLLATE utf8mb4_bin
+         AND `key` NOT IN (SELECT k COLLATE utf8mb4_nopad_bin
              FROM JSON_TABLE(?, '$[*]' COLUMNS (k VARCHAR(255) PATH '$')) j)",
     )
     .bind(*warehouse_id)
@@ -747,7 +747,7 @@ pub(crate) async fn remove_table_encryption_keys(
     }
     sqlx::query(
         "DELETE FROM table_encryption_keys WHERE warehouse_id = ? AND table_id = ?
-         AND key_id IN (SELECT k COLLATE utf8mb4_bin
+         AND key_id IN (SELECT k COLLATE utf8mb4_nopad_bin
              FROM JSON_TABLE(?, '$[*]' COLUMNS (k VARCHAR(255) PATH '$')) j)",
     )
     .bind(*warehouse_id)

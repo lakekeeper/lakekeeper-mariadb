@@ -6,7 +6,7 @@ CREATE TABLE cache_change_log (
     `keys` JSON NOT NULL CHECK (JSON_VALID(`keys`) AND JSON_TYPE(`keys`) = 'ARRAY'),
     changed_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     INDEX cache_change_log_changed_at (changed_at)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE PROCEDURE lakekeeper_record_cache_change(p_domain VARCHAR(255), p_keys JSON)
     INSERT INTO cache_change_log (domain, `keys`) VALUES (p_domain, p_keys);
@@ -21,7 +21,7 @@ CREATE TABLE idempotency_record (
     CONSTRAINT idempotency_record_warehouse_id_fkey FOREIGN KEY (warehouse_id)
         REFERENCES warehouse (warehouse_id) ON DELETE CASCADE,
     INDEX idx_idempotency_created_at (created_at)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE SEQUENCE table_metadata_log_sequence_number_seq START WITH 1 INCREMENT BY 1 NOCACHE;
 

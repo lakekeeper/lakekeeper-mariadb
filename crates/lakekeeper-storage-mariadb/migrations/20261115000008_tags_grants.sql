@@ -3,7 +3,7 @@ CREATE TABLE tag_definition (
     project_id VARCHAR(255) NOT NULL,
     name VARCHAR(255) NOT NULL,
     -- Lower-cased name: tag names are unique per project ignoring case.
-    name_lower VARCHAR(255) COLLATE utf8mb4_bin AS (LOWER(name)) STORED,
+    name_lower VARCHAR(255) COLLATE utf8mb4_nopad_bin AS (LOWER(name)) STORED,
     description TEXT NULL,
     scope JSON NOT NULL CHECK (JSON_VALID(scope) AND JSON_TYPE(scope) = 'ARRAY'),
     value_kind ENUM('marker', 'free_text', 'enumerated') NOT NULL,
@@ -12,7 +12,7 @@ CREATE TABLE tag_definition (
     CONSTRAINT tag_definition_scope_not_empty CHECK (JSON_LENGTH(scope) > 0),
     CONSTRAINT tag_definition_name_idx UNIQUE (project_id, name_lower),
     CONSTRAINT tag_definition_project_id_fkey FOREIGN KEY (project_id) REFERENCES project (project_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE tag_allowed_value (
     tag_definition_id UUID NOT NULL,
@@ -21,7 +21,7 @@ CREATE TABLE tag_allowed_value (
     PRIMARY KEY (tag_definition_id, value),
     CONSTRAINT tag_allowed_value_definition_fkey FOREIGN KEY (tag_definition_id)
         REFERENCES tag_definition (tag_definition_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE tag (
     tag_id UUID NOT NULL DEFAULT (UUID_V7()) PRIMARY KEY,
@@ -55,7 +55,7 @@ CREATE TABLE tag (
     INDEX tag_definition_idx (tag_definition_id, value(255)),
     INDEX tag_reverse_lookup_idx (tag_definition_id, created_at, tag_id),
     INDEX tag_tabular_idx (warehouse_id, tabular_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 -- Key of `grant_unique`: each value is prefixed with 'v' and NULL is 'n', so NULL never equals a value.
 CREATE FUNCTION lakekeeper_grant_key(
@@ -108,7 +108,7 @@ RETURN (resource_type = 'server'
 -- the same resource serialize.
 CREATE TABLE grant_apply_lock (
     lock_key BIGINT NOT NULL PRIMARY KEY
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE grant_assignment (
     grant_id UUID NOT NULL DEFAULT (UUID_V7()) PRIMARY KEY,
@@ -125,7 +125,7 @@ CREATE TABLE grant_assignment (
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     -- Compact JSON path of the target namespace, set on insert and kept current by the
     -- foreign keys. Nullable and unchecked for the same reason as `tabular_namespace_name`.
-    namespace_name VARCHAR(700) NULL COLLATE utf8mb4_uca1400_as_ci,
+    namespace_name VARCHAR(700) NULL COLLATE utf8mb4_0900_as_ci,
     -- SHA-256 of the columns of `grant_unique`, NULL kept apart from every value, set by
     -- the triggers (Postgres: UNIQUE NULLS NOT DISTINCT; generated columns cannot use
     -- columns that a cascading foreign key writes).
@@ -161,7 +161,7 @@ CREATE TABLE grant_assignment (
     INDEX grant_user_idx (user_id, created_at, grant_id),
     INDEX grant_user_path_idx (user_id, warehouse_id, namespace_name(400)),
     INDEX grant_warehouse_level_idx (warehouse_id, resource_type, created_at, grant_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 -- Copies the target's namespace path into the grant (namespace and tabular grants only),
 -- refuses a grant whose namespace or tabular does not exist, checks `grant_resource_target` and

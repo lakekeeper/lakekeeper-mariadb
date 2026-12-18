@@ -371,8 +371,8 @@ pub(crate) async fn get_tabular_infos_by_idents(
          INNER JOIN JSON_TABLE(?, '$[*]' COLUMNS (
              idx INT PATH '$.idx', ns VARCHAR(700) PATH '$.ns',
              name VARCHAR(255) PATH '$.name', typ VARCHAR(16) PATH '$.typ')) q
-             ON t.tabular_namespace_name = q.ns COLLATE utf8mb4_uca1400_as_ci
-             AND t.name = q.name COLLATE utf8mb4_uca1400_as_ci
+             ON t.tabular_namespace_name = q.ns COLLATE utf8mb4_0900_as_ci
+             AND t.name = q.name COLLATE utf8mb4_0900_as_ci
              AND t.typ = q.typ
          WHERE t.warehouse_id = ? AND w.status = 'active'
          AND (t.deleted_at IS NULL OR ?)
@@ -515,7 +515,7 @@ pub(crate) async fn ensure_location_available(
              EXISTS (
                  SELECT 1 FROM tabular
                  WHERE warehouse_id = ? AND tabular_id <> ?
-                 AND fs_location IN (SELECT p COLLATE utf8mb4_bin
+                 AND fs_location IN (SELECT p COLLATE utf8mb4_nopad_bin
                      FROM JSON_TABLE(?, '$[*]' COLUMNS (p TEXT PATH '$')) j)
              ) OR EXISTS (
                  SELECT 1 FROM tabular
@@ -525,13 +525,13 @@ pub(crate) async fn ensure_location_available(
              EXISTS (
                  SELECT 1 FROM (
                      SELECT TRIM(TRAILING '/' FROM SUBSTRING(l, LOCATE('://', l) + 3))
-                         COLLATE utf8mb4_bin AS p
+                         COLLATE utf8mb4_nopad_bin AS p
                      FROM (
                          SELECT JSON_UNQUOTE(JSON_EXTRACT(task_data, '$.tabular_location')) AS l
                          FROM task WHERE warehouse_id = ? AND queue_name = 'tabular_purge'
                      ) purge_locations
                  ) purge_locations
-                 WHERE p IN (SELECT p COLLATE utf8mb4_bin
+                 WHERE p IN (SELECT p COLLATE utf8mb4_nopad_bin
                      FROM JSON_TABLE(?, '$[*]' COLUMNS (p TEXT PATH '$')) j)
                  OR (p >= CONCAT(?, '/') AND p < CONCAT(?, '0'))
              ) AS purging",
@@ -1189,7 +1189,7 @@ pub(crate) async fn get_tabular_infos_by_s3_location(
     let row = sqlx::query(AssertSqlSafe(format!(
         "SELECT {TABULAR_COLUMNS} FROM {TABULAR_FROM}
          WHERE t.warehouse_id = ? AND w.status = 'active'
-         AND t.fs_location IN (SELECT p COLLATE utf8mb4_bin
+         AND t.fs_location IN (SELECT p COLLATE utf8mb4_nopad_bin
              FROM JSON_TABLE(?, '$[*]' COLUMNS (p TEXT PATH '$')) j)
          AND LENGTH(t.fs_location) <= ?
          AND (t.deleted_at IS NULL OR ?)
@@ -1225,9 +1225,9 @@ pub(crate) async fn get_tabular_infos_by_s3_location(
 /// name, and the elements are joined with dots.
 const SEARCH_NAME: &str = "LOWER(CONCAT( \
     (SELECT CAST(GROUP_CONCAT(j.segment ORDER BY j.position SEPARATOR '.') \
-         AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin \
+         AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_nopad_bin \
      FROM JSON_TABLE(t.tabular_namespace_name, '$[*]' COLUMNS (position FOR ORDINALITY, \
-         segment VARCHAR(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin PATH '$')) j), \
+         segment VARCHAR(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin PATH '$')) j), \
     '.', t.name))";
 
 /// Up to 10 live tabulars of an active warehouse matching `search_term`.

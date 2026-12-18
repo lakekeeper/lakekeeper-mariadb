@@ -3,7 +3,7 @@ CREATE TABLE secret (
     secret LONGBLOB NOT NULL,
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6) NULL ON UPDATE CURRENT_TIMESTAMP(6)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 -- Statistics are kept per hour: `timestamp` is the end of the current hour (UTC).
 CREATE TABLE endpoint_statistics (
@@ -12,7 +12,7 @@ CREATE TABLE endpoint_statistics (
     -- `warehouse_id` with NULL mapped to a fixed value (Postgres: UNIQUE NULLS NOT DISTINCT).
     warehouse_key UUID AS (COALESCE(warehouse_id, '00000000-0000-0000-0000-000000000000')) STORED,
     project_id VARCHAR(255) NOT NULL,
-    matched_path VARCHAR(400) NOT NULL COLLATE utf8mb4_bin,
+    matched_path VARCHAR(400) NOT NULL COLLATE utf8mb4_nopad_bin,
     status_code INT NOT NULL,
     count BIGINT NOT NULL DEFAULT 0,
     `timestamp` DATETIME(6) NOT NULL,
@@ -25,7 +25,7 @@ CREATE TABLE endpoint_statistics (
     INDEX idx_endpoint_stats_project_status_time (project_id, status_code, `timestamp` DESC),
     INDEX idx_endpoint_stats_project_timestamp (project_id, `timestamp` DESC),
     INDEX idx_endpoint_stats_project_warehouse_time (project_id, warehouse_id, `timestamp` DESC)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE warehouse_statistics (
     warehouse_id UUID NOT NULL PRIMARY KEY,
@@ -36,7 +36,7 @@ CREATE TABLE warehouse_statistics (
     updated_at DATETIME(6) NULL ON UPDATE CURRENT_TIMESTAMP(6),
     CONSTRAINT warehouse_statistics_warehouse_id_fkey FOREIGN KEY (warehouse_id)
         REFERENCES warehouse (warehouse_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE warehouse_statistics_history (
     number_of_views BIGINT NOT NULL,
@@ -49,7 +49,7 @@ CREATE TABLE warehouse_statistics_history (
     CONSTRAINT warehouse_statistics_history_warehouse_id_fkey FOREIGN KEY (warehouse_id)
         REFERENCES warehouse (warehouse_id) ON DELETE CASCADE,
     INDEX idx_warehouse_stats_history_time (warehouse_id, `timestamp` DESC)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 -- The unit of the statistics buckets: `second`, `minute`, `hour` or `day`.
 CREATE FUNCTION get_stats_interval_unit() RETURNS VARCHAR(16) DETERMINISTIC

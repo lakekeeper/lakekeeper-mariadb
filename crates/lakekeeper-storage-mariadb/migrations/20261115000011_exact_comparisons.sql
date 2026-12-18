@@ -20,7 +20,7 @@ CREATE TRIGGER warehouse_increment_version BEFORE UPDATE ON warehouse FOR EACH R
 -- The API accepts tag names of up to 256 characters.
 ALTER TABLE tag_definition
     MODIFY name VARCHAR(256) NOT NULL,
-    MODIFY name_lower VARCHAR(256) COLLATE utf8mb4_bin AS (LOWER(name)) STORED;
+    MODIFY name_lower VARCHAR(256) COLLATE utf8mb4_nopad_bin AS (LOWER(name)) STORED;
 
 -- Tag values are exact strings: utf8mb4_bin pads with spaces when comparing, so 'public' and
 -- 'public ' were one value. The NO PAD collation keeps trailing spaces significant.

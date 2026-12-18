@@ -371,6 +371,34 @@ async fn test_listing_schedules_without_a_queue_or_key_finds_all(pool: TestPool)
 }
 
 #[sqlx::test]
+async fn exact_identity_schedule_keys_preserve_trailing_spaces(pool: TestPool) {
+    let (warehouse_id, project_id) = setup_warehouse(pool.clone()).await;
+    clear_schedules(&pool).await;
+    let queue_name = queue();
+    let first = upsert(
+        &pool,
+        &project_id,
+        Some(warehouse_id),
+        &queue_name,
+        "daily",
+        chrono::Duration::minutes(1),
+    )
+    .await;
+    let second = upsert(
+        &pool,
+        &project_id,
+        Some(warehouse_id),
+        &queue_name,
+        "daily ",
+        chrono::Duration::minutes(2),
+    )
+    .await;
+    assert_ne!(first.schedule_id, second.schedule_id);
+    assert_eq!(get(&pool, &first).await.schedule_id, first.schedule_id);
+    assert_eq!(get(&pool, &second).await.schedule_id, second.schedule_id);
+}
+
+#[sqlx::test]
 async fn test_interval_below_one_minute_is_refused(pool: TestPool) {
     let (warehouse_id, project_id) = setup_warehouse(pool.clone()).await;
     let mut t = <Backend as CatalogStore>::Transaction::begin_write(test_state(&pool))

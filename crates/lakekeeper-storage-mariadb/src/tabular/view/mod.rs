@@ -350,7 +350,7 @@ async fn resolve_namespace_paths(
         "SELECT r.req, n.namespace_id
          FROM JSON_TABLE(?, '$[*]' COLUMNS (req VARCHAR(700) PATH '$')) r
          INNER JOIN namespace n ON n.warehouse_id = ?
-             AND n.namespace_path = r.req COLLATE utf8mb4_uca1400_as_ci",
+             AND n.namespace_path = r.req COLLATE utf8mb4_0900_as_ci",
     )
     .bind(requested)
     .bind(*warehouse_id)

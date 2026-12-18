@@ -20,6 +20,111 @@ use lakekeeper_integration_tests::{
 };
 
 #[sqlx::test]
+async fn exact_identity_role_sources_create_and_resolve_distinct_roles(pool: TestPool) {
+    migrate(&pool).await;
+    let state = test_state(&pool);
+    let project_id = super::role_assignment_store_ops::make_project(&state).await;
+    let provider: RoleProviderId = "ldap".parse().unwrap();
+    let admin: RoleSourceId = "admin".parse().unwrap();
+    let spaced_admin: RoleSourceId = "admin ".parse().unwrap();
+    assert_ne!(admin, spaced_admin);
+    assert_eq!(spaced_admin.as_str(), "admin ");
+    let admin_ident = RoleIdent::new_unchecked("ldap", "admin");
+    let spaced_ident = RoleIdent::new_unchecked("ldap", "admin ");
+    let admin_id = RoleId::new_random();
+    let spaced_id = RoleId::new_random();
+    assert_ne!(admin_id, spaced_id);
+    let created = create_roles(
+        &project_id,
+        vec![
+            CatalogCreateRoleRequest::builder()
+                .role_id(admin_id)
+                .role_name("Privileged Administrators")
+                .source_id(&admin)
+                .provider_id(&provider)
+                .build(),
+        ],
+        OnRoleConflict::Fail,
+        &pool,
+    )
+    .await
+    .unwrap();
+    assert_eq!(created.len(), 1);
+    assert_eq!(created[0].id(), admin_id);
+    assert_eq!(created[0].ident(), &admin_ident);
+    assert!(
+        list_roles_by_idents_in_projects(&[&project_id], &[&spaced_ident], &pool)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let created = create_roles(
+        &project_id,
+        vec![
+            CatalogCreateRoleRequest::builder()
+                .role_id(spaced_id)
+                .role_name("Unprivileged External Group")
+                .source_id(&spaced_admin)
+                .provider_id(&provider)
+                .build(),
+        ],
+        OnRoleConflict::Fail,
+        &pool,
+    )
+    .await
+    .unwrap();
+    assert_eq!(created.len(), 1);
+    assert_eq!(created[0].id(), spaced_id);
+    assert_eq!(created[0].ident(), &spaced_ident);
+    for (ident, expected_id, expected_name) in [
+        (&admin_ident, admin_id, "Privileged Administrators"),
+        (&spaced_ident, spaced_id, "Unprivileged External Group"),
+    ] {
+        let found = list_roles_by_idents_in_projects(&[&project_id], &[ident], &pool)
+            .await
+            .unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].id(), expected_id);
+        assert_eq!(found[0].ident(), ident);
+        assert_eq!(found[0].name, expected_name);
+    }
+    let both =
+        list_roles_by_idents_in_projects(&[&project_id], &[&admin_ident, &spaced_ident], &pool)
+            .await
+            .unwrap();
+    assert_eq!(both.len(), 2);
+    let renamed = update_role(
+        &project_id,
+        spaced_id,
+        "Renamed External Group",
+        None,
+        &pool,
+    )
+    .await
+    .unwrap();
+    assert_eq!(renamed.id(), spaced_id);
+    assert_eq!(renamed.ident(), &spaced_ident);
+    let deleted = delete_roles(
+        Some(&project_id),
+        CatalogListRolesByIdFilter::builder()
+            .role_ids(Some(&[spaced_id]))
+            .build(),
+        &pool,
+    )
+    .await
+    .unwrap();
+    assert_eq!(deleted, vec![spaced_id]);
+    let survivor =
+        list_roles_by_idents_in_projects(&[&project_id], &[&admin_ident, &spaced_ident], &pool)
+            .await
+            .unwrap();
+    assert_eq!(survivor.len(), 1);
+    assert_eq!(survivor[0].id(), admin_id);
+    assert_eq!(survivor[0].ident(), &admin_ident);
+    assert_eq!(survivor[0].name, "Privileged Administrators");
+}
+
+#[sqlx::test]
 async fn test_create_role(pool: TestPool) {
     migrate(&pool).await;
     let state = test_state(&pool);

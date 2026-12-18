@@ -172,8 +172,8 @@ pub(crate) async fn list_users(
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {USER_COLUMNS} FROM users
          WHERE deleted_at IS NULL
-         AND (? OR name COLLATE utf8mb4_uca1400_as_ci LIKE CONCAT('%', ?, '%'))
-         AND (? OR id IN (SELECT i COLLATE utf8mb4_bin
+         AND (? OR name COLLATE utf8mb4_0900_as_ci LIKE CONCAT('%', ?, '%'))
+         AND (? OR id IN (SELECT i COLLATE utf8mb4_nopad_bin
              FROM JSON_TABLE(?, '$[*]' COLUMNS (i VARCHAR(255) PATH '$')) ji))
          AND (? IS NULL OR created_at > ? OR (created_at = ? AND id > ?))
          ORDER BY created_at, id
@@ -363,12 +363,12 @@ pub(crate) async fn search_user(
              UNION ALL
              SELECT id, name, email, user_type, 1,
                  LOCATE(?, CONCAT(COALESCE(name, ''), ' ', COALESCE(email, ''))
-                     COLLATE utf8mb4_uca1400_as_ci),
+                     COLLATE utf8mb4_0900_as_ci),
                  CHAR_LENGTH(CONCAT(COALESCE(name, ''), ' ', COALESCE(email, '')))
              FROM users
              WHERE id <> ? AND deleted_at IS NULL
              AND CONCAT(COALESCE(name, ''), ' ', COALESCE(email, ''))
-                 COLLATE utf8mb4_uca1400_as_ci LIKE CONCAT('%', ?, '%')
+                 COLLATE utf8mb4_0900_as_ci LIKE CONCAT('%', ?, '%')
          ) ranked
          ORDER BY rnk, pos, len, id
          LIMIT 10",
@@ -433,7 +433,7 @@ pub(crate) async fn lock_users(
     // `AssertSqlSafe`: only constants are interpolated.
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {USER_COLUMNS} FROM users
-         WHERE id IN (SELECT i COLLATE utf8mb4_bin
+         WHERE id IN (SELECT i COLLATE utf8mb4_nopad_bin
              FROM JSON_TABLE(?, '$[*]' COLUMNS (i VARCHAR(255) PATH '$')) ji)
          ORDER BY id
          FOR UPDATE"
