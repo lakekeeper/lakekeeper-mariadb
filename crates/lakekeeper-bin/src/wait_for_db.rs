@@ -1,13 +1,11 @@
 use lakekeeper::{tokio, tracing};
-use lakekeeper_storage_postgres::{
-    config::CONFIG as PG_CONFIG,
-    get_writer_pool,
-    migrations::{MigrationState, check_migration_status},
+
+use crate::{
+    catalog_backend::{CatalogBackend, MigrationState},
+    healthcheck::db_health_check,
 };
 
-use crate::healthcheck::db_health_check;
-
-pub(crate) async fn wait_for_db(
+pub(crate) async fn wait_for_db<B: CatalogBackend>(
     check_migrations: bool,
     retries: u32,
     backoff: u64,
@@ -17,7 +15,7 @@ pub(crate) async fn wait_for_db(
         let mut counter = 0;
 
         loop {
-            let Err(details) = db_health_check().await else {
+            let Err(details) = db_health_check::<B>().await else {
                 tracing::info!("Database is healthy.");
                 break;
             };
@@ -37,13 +35,7 @@ pub(crate) async fn wait_for_db(
     if check_migrations {
         let mut counter = 0;
         loop {
-            // Read migration status from the PRIMARY, not a read replica: a
-            // lagging replica may not yet carry the `_sqlx_migrations` rows a
-            // newer binary just committed to the primary, which would hide an
-            // `Ahead` database (and mis-report `Complete`) and let an older
-            // binary start against an incompatible schema.
-            let write_pool = get_writer_pool(PG_CONFIG.to_pool_opts()).await?;
-            let migrations = check_migration_status(&write_pool).await;
+            let migrations = B::migration_status().await?;
             match migrations {
                 Ok(MigrationState::Complete) => {
                     tracing::info!("Database is up to date with binary.");

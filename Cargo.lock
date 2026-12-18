@@ -4019,6 +4019,7 @@ dependencies = [
  "lakekeeper-events-kafka",
  "lakekeeper-events-nats",
  "lakekeeper-secrets-kv2",
+ "lakekeeper-storage-mariadb",
  "lakekeeper-storage-postgres",
  "limes",
  "reqwest 0.12.28",

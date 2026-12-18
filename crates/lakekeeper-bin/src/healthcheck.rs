@@ -1,15 +1,18 @@
-use anyhow::Context;
 use lakekeeper::{
     CONFIG,
-    service::health::{HealthExt, HealthState, HealthStatus},
+    service::health::{HealthState, HealthStatus},
     tracing,
 };
-use lakekeeper_storage_postgres::{ReadWrite, get_reader_pool, get_writer_pool};
 
-pub(crate) async fn health(check_db: bool, check_server: bool) -> anyhow::Result<()> {
+use crate::catalog_backend::CatalogBackend;
+
+pub(crate) async fn health<B: CatalogBackend>(
+    check_db: bool,
+    check_server: bool,
+) -> anyhow::Result<()> {
     tracing::info!("Checking health...");
     if check_db {
-        match db_health_check().await {
+        match db_health_check::<B>().await {
             Ok(()) => {
                 tracing::info!("Database is healthy.");
             }
@@ -58,30 +61,8 @@ pub(crate) fn normalize_checks(
     }
 }
 
-pub(crate) async fn db_health_check() -> anyhow::Result<()> {
-    use lakekeeper_storage_postgres::config::CONFIG as PG_CONFIG;
-    let _ = &*CONFIG; // ensure lakekeeper config is eager-init for parity
-    let reader = get_reader_pool(PG_CONFIG.to_pool_opts().max_connections(1))
-        .await
-        .with_context(|| "Read pool failed.")?;
-    let writer = get_writer_pool(PG_CONFIG.to_pool_opts().max_connections(1))
-        .await
-        .with_context(|| "Write pool failed.")?;
-
-    let db = ReadWrite::from_pools(reader.clone(), writer.clone());
-    db.update_health().await;
-    db.health().await;
-    let mut db_healthy = true;
-
-    for h in db.health().await {
-        tracing::info!("{:?}", h);
-        db_healthy = db_healthy && matches!(h.status(), HealthStatus::Healthy);
-    }
-    if db_healthy {
-        Ok(())
-    } else {
-        Err(anyhow::anyhow!("Database is not healthy."))
-    }
+pub(crate) async fn db_health_check<B: CatalogBackend>() -> anyhow::Result<()> {
+    B::health_check().await
 }
 
 #[cfg(test)]
