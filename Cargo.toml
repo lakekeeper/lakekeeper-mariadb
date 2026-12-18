@@ -1,5 +1,8 @@
 [workspace]
-members = ["crates/lakekeeper-bin"]
+members = [
+    "crates/lakekeeper-bin",
+    "crates/lakekeeper-storage-mariadb",
+]
 resolver = "2"
 
 [workspace.package]
@@ -11,8 +14,36 @@ rust-version = "1.95"
 license = "Apache-2.0"
 
 [workspace.dependencies]
+aes-gcm = "0.10.3"
+base64 = "0.22.1"
+chrono = "^0.4"
+derive_more = { version = "^2.0.0", features = ["from", "debug"] }
+fastrand = "2.3.0"
+iceberg = { git = "https://github.com/lakekeeper/iceberg-rust.git", rev = "42cab5d673f796fd4888fd1fec1fc89dccfbb2db" }
+iso8601 = "0.6.2"
+serde_json = { version = "^1.0", features = ["raw_value"] }
+sha2 = "0.10.9"
+sqlx = { version = "0.9.0", default-features = false, features = [
+    "runtime-tokio",
+    "tls-rustls",
+    "macros",
+    "json",
+    "migrate",
+    "uuid",
+    "chrono",
+] }
+strum = { version = "0.27.0", features = ["derive"] }
+thiserror = "2.0.0"
+tokio = { version = "1.41", default-features = false, features = ["signal", "rt-multi-thread", "macros", "time"] }
+tracing = { version = "^0.1.41", features = ["attributes", "valuable"] }
+tryhard = "0.5.1"
+typed-builder = "^0.23.0"
+uuid = { version = "^1.6", features = ["serde", "v4", "v5", "v7"] }
+xxhash-rust = { version = "0.8.12", features = ["xxh3"] }
 # Lakekeeper crates. Keep all of them on the same tag. The `upstream-watch` workflow reads it.
 lakekeeper = { git = "https://github.com/lakekeeper/lakekeeper.git", tag = "v0.15.3" }
+iceberg-ext = { git = "https://github.com/lakekeeper/lakekeeper.git", tag = "v0.15.3" }
+lakekeeper-io = { git = "https://github.com/lakekeeper/lakekeeper.git", tag = "v0.15.3" }
 lakekeeper-alloc = { git = "https://github.com/lakekeeper/lakekeeper.git", tag = "v0.15.3" }
 lakekeeper-authz-openfga = { git = "https://github.com/lakekeeper/lakekeeper.git", tag = "v0.15.3" }
 lakekeeper-events-kafka = { git = "https://github.com/lakekeeper/lakekeeper.git", tag = "v0.15.3" }

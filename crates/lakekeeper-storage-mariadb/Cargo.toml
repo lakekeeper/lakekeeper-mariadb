@@ -1,0 +1,48 @@
+[package]
+name = "lakekeeper-storage-mariadb"
+version = { workspace = true }
+edition = { workspace = true }
+homepage = { workspace = true }
+repository = { workspace = true }
+rust-version = { workspace = true }
+license = { workspace = true }
+description = "MariaDB catalog backend for Lakekeeper (preview)"
+keywords = ["iceberg", "rest", "lakekeeper", "mariadb"]
+
+[features]
+test-utils = ["lakekeeper/test-utils", "lakekeeper/router"]
+
+[dependencies]
+aes-gcm = { workspace = true }
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+base64 = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+derive_more = { workspace = true }
+fastrand = { workspace = true }
+figment = { workspace = true }
+iceberg = { workspace = true }
+iceberg-ext = { workspace = true, features = ["axum"] }
+iso8601 = { workspace = true }
+lakekeeper = { workspace = true }
+lakekeeper-io = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+sqlx = { workspace = true, features = [
+    "runtime-tokio",
+    "tls-rustls",
+    "mysql",
+    "uuid",
+    "chrono",
+    "json",
+    "migrate",
+] }
+strum = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tryhard = { workspace = true }
+typed-builder = { workspace = true }
+uuid = { workspace = true }
+xxhash-rust = { workspace = true, features = ["xxh3"] }
