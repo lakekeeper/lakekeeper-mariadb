@@ -2,6 +2,8 @@
 mod bootstrap_store_ops;
 #[path = "integration/cache_change_log_store_ops.rs"]
 mod cache_change_log_store_ops;
+#[path = "integration/generic_table_store_ops.rs"]
+mod generic_table_store_ops;
 #[cfg(lakekeeper_test_mariadb)]
 #[path = "integration/lock_wait_timeout.rs"]
 mod lock_wait_timeout;
@@ -23,7 +25,23 @@ mod mariadb_secret_ops;
 #[cfg(lakekeeper_test_mariadb)]
 #[path = "integration/mariadb_transaction_ops.rs"]
 mod mariadb_transaction_ops;
+#[path = "integration/namespace_store_ops.rs"]
+mod namespace_store_ops;
+#[path = "integration/project_store_ops.rs"]
+mod project_store_ops;
 #[path = "integration/schema_enum_ops.rs"]
 mod schema_enum_ops;
 #[path = "integration/secrets_store_ops.rs"]
 mod secrets_store_ops;
+#[path = "integration/table_commit_store_ops.rs"]
+mod table_commit_store_ops;
+#[path = "integration/table_schema_store_ops.rs"]
+mod table_schema_store_ops;
+#[path = "integration/table_store_ops.rs"]
+mod table_store_ops;
+#[path = "integration/tabular_store_ops.rs"]
+mod tabular_store_ops;
+#[path = "integration/view_store_ops.rs"]
+mod view_store_ops;
+#[path = "integration/warehouse_store_ops.rs"]
+mod warehouse_store_ops;
