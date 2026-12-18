@@ -34,6 +34,9 @@ mod mariadb_schema_ops;
 #[path = "integration/mariadb_secret_ops.rs"]
 mod mariadb_secret_ops;
 #[cfg(lakekeeper_test_mariadb)]
+#[path = "integration/mariadb_task_plan_ops.rs"]
+mod mariadb_task_plan_ops;
+#[cfg(lakekeeper_test_mariadb)]
 #[path = "integration/mariadb_transaction_ops.rs"]
 mod mariadb_transaction_ops;
 #[path = "integration/namespace_store_ops.rs"]
@@ -58,6 +61,20 @@ mod table_store_ops;
 mod tabular_store_ops;
 #[path = "integration/tag_store_ops.rs"]
 mod tag_store_ops;
+#[path = "integration/task_details_store_ops.rs"]
+mod task_details_store_ops;
+#[path = "integration/task_entity_ops.rs"]
+mod task_entity_ops;
+#[path = "integration/task_list_store_ops.rs"]
+mod task_list_store_ops;
+#[path = "integration/task_log_cleanup_store_ops.rs"]
+mod task_log_cleanup_store_ops;
+#[path = "integration/task_queue_store_ops.rs"]
+mod task_queue_store_ops;
+#[path = "integration/task_resolve_store_ops.rs"]
+mod task_resolve_store_ops;
+#[path = "integration/task_schedule_store_ops.rs"]
+mod task_schedule_store_ops;
 #[path = "integration/user_store_ops.rs"]
 mod user_store_ops;
 #[path = "integration/view_store_ops.rs"]
