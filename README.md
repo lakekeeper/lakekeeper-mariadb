@@ -6,7 +6,7 @@ This repository builds [Lakekeeper](https://github.com/lakekeeper/lakekeeper), t
 
 This repository does not fork Lakekeeper. It uses the Lakekeeper crates as git dependencies, all pinned to one release tag in `Cargo.toml`, and adds two things:
 
-- `crates/lakekeeper-bin`, a copy of the Lakekeeper server binary that starts Lakekeeper with the MariaDB backend.
+- `crates/lakekeeper-bin`, a server binary built against the pinned Lakekeeper release.
 - `crates/lakekeeper-storage-mariadb`, the MariaDB backend. It implements the `CatalogStore` trait of the `lakekeeper` crate, like `lakekeeper-storage-postgres` does for Postgres.
 
 If the backend needs a change in Lakekeeper itself, for example to make some code independent of Postgres, open an issue and a pull request in [lakekeeper/lakekeeper](https://github.com/lakekeeper/lakekeeper).
