@@ -1,0 +1,135 @@
+x-pg-environment: &pg-environment
+  LAKEKEEPER__CATALOG_BACKEND: postgres
+  LAKEKEEPER__PG_DATABASE_URL_READ: postgresql://smoke:smoke-local-password@postgres:5432/smoke
+  LAKEKEEPER__PG_DATABASE_URL_WRITE: postgresql://smoke:smoke-local-password@postgres:5432/smoke
+  LAKEKEEPER__PG_ENCRYPTION_KEY: smoke-only-postgres-encryption-key
+  LAKEKEEPER__AUTHZ_BACKEND: allowall
+  RUST_LOG: info
+
+x-mariadb-environment: &mariadb-environment
+  LAKEKEEPER__CATALOG_BACKEND: mariadb
+  LAKEKEEPER__MARIADB_DATABASE_URL_WRITE: mysql://smoke:smoke-local-password@mariadb:3306/smoke
+  LAKEKEEPER__MARIADB_ENCRYPTION_KEY: smoke-only-mariadb-encryption-key
+  LAKEKEEPER__AUTHZ_BACKEND: allowall
+  RUST_LOG: info
+
+x-lakekeeper: &lakekeeper
+  image: ${LAKEKEEPER_SMOKE_IMAGE:-lakekeeper-mariadb-smoke:local}
+  pull_policy: never
+  command: [serve]
+  healthcheck:
+    test: [CMD, /home/nonroot/lakekeeper, healthcheck, -a]
+    interval: 2s
+    timeout: 15s
+    retries: 30
+    start_period: 10s
+
+services:
+  postgres:
+    image: postgres:17.7
+    environment:
+      POSTGRES_DB: smoke
+      POSTGRES_USER: smoke
+      POSTGRES_PASSWORD: smoke-local-password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U smoke -d smoke]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  mariadb:
+    image: mariadb:13.0.2
+    environment:
+      MARIADB_DATABASE: smoke
+      MARIADB_USER: smoke
+      MARIADB_PASSWORD: smoke-local-password
+      MARIADB_ROOT_PASSWORD: smoke-local-root-password
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+  s3:
+    image: pgsty/silo:RELEASE.2026-09-03T13-18-01Z
+    command: [server, /data]
+    environment:
+      MINIO_ROOT_USER: smoke-access
+      MINIO_ROOT_PASSWORD: smoke-local-password
+    volumes:
+      - s3-data:/data
+    healthcheck:
+      test: [CMD, mc, ready, local]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  init-s3:
+    image: pgsty/silo:RELEASE.2026-09-03T13-18-01Z
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - mc alias set local http://s3:9000 smoke-access smoke-local-password >/dev/null && mc mb --ignore-existing local/smoke
+    depends_on:
+      s3:
+        condition: service_healthy
+    restart: "no"
+
+  migrate-pg:
+    image: ${LAKEKEEPER_SMOKE_IMAGE:-lakekeeper-mariadb-smoke:local}
+    pull_policy: never
+    command: [migrate]
+    environment: *pg-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  migrate-mariadb:
+    image: ${LAKEKEEPER_SMOKE_IMAGE:-lakekeeper-mariadb-smoke:local}
+    pull_policy: never
+    command: [migrate]
+    environment: *mariadb-environment
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    restart: "no"
+
+  lakekeeper-pg:
+    <<: *lakekeeper
+    environment: *pg-environment
+    depends_on:
+      migrate-pg:
+        condition: service_completed_successfully
+      init-s3:
+        condition: service_completed_successfully
+
+  lakekeeper-mariadb:
+    <<: *lakekeeper
+    environment: *mariadb-environment
+    depends_on:
+      migrate-mariadb:
+        condition: service_completed_successfully
+      init-s3:
+        condition: service_completed_successfully
+
+  smoke:
+    image: ${LAKEKEEPER_SMOKE_CLIENT_IMAGE:-lakekeeper-mariadb-smoke-client:local}
+    pull_policy: never
+    profiles: [test]
+    environment:
+      S3_ACCESS_KEY: smoke-access
+      S3_SECRET_KEY: smoke-local-password
+    volumes:
+      - smoke-state:/state
+    command: [create]
+
+volumes:
+  postgres-data:
+  mariadb-data:
+  s3-data:
+  smoke-state:
