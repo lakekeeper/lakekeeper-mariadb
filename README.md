@@ -56,20 +56,6 @@ DATABASE_URL='mysql://root:password@localhost:3306/lakekeeper' \
   cargo test --locked -p lakekeeper-integration-tests -- --test-threads=2
 ```
 
-Run the Docker smoke against both backends, including application/database restart persistence:
-
-```bash
-bash tests/smoke/run.sh
-```
-
-The smoke builds one candidate image for both backends, publishes no host ports, and preserves containers and volumes. It prints the project name and stop command.
-
-### Port scope
-
-The local suite covers storage operations and MariaDB-specific migration, pool, transaction, locking, secrets, idempotency, and query-plan checks. Grant-path fixtures read MariaDB's copied path and resolve PostgreSQL paths through namespace/tabular relationships, retaining strict rename, move, and delete assertions on both backends. The suite is not a copy of the complete upstream HTTP, authorization, audit, or engine-integration suites. Those remain with the pinned upstream release.
-
-Staging-only response labels (`server_load_labels.rs`) and the additional `list_containers_with_grants_below` grant-store API are outside the upstream `v0.15.3` contract and are not part of this port's shared test suite. The latter excludes exactly two selected grant tests: `containers_with_grants_below_count_live_grants_strictly_below` in `grant_store_ops.rs` and `a_child_stored_in_other_letter_case_counts_below_its_parent` in `grant_path_ops.rs`; the other grant tests are retained. The MariaDB implementation retains its local grant query without adding a method to the upstream trait. The Lakekeeper core crate and API-response implementations remain external Git dependencies.
-
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE) and [CONTRIBUTING.md](CONTRIBUTING.md).
