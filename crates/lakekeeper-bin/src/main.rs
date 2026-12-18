@@ -15,10 +15,13 @@ static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use lakekeeper::{CONFIG, tokio, tracing};
-use lakekeeper_storage_postgres::{CatalogState, PostgresBackend};
 use tracing_subscriber::{EnvFilter, filter::LevelFilter};
 
+use crate::{catalog_backend::CatalogBackend, catalog_backend_router::with_backend};
+
 mod authorizer;
+mod catalog_backend;
+mod catalog_backend_router;
 mod config;
 mod events;
 mod healthcheck;
@@ -212,17 +215,22 @@ async fn main() -> anyhow::Result<()> {
         }) => {
             let check_db = check_db || check_migrations;
 
-            wait_for_db::wait_for_db(check_migrations, retries, backoff, check_db).await?;
+            with_backend!(wait_for_db::wait_for_db(
+                check_migrations,
+                retries,
+                backoff,
+                check_db
+            ))?;
         }
         Some(Commands::Migrate {
             force_idempotent_post_migration_hooks,
         }) => {
             print_info();
-            migrate(force_idempotent_post_migration_hooks).await?;
+            with_backend!(migrate(force_idempotent_post_migration_hooks))?;
         }
         Some(Commands::Serve { force_start }) => {
             print_info();
-            serve_and_maybe_migrate(force_start).await?;
+            with_backend!(serve_and_maybe_migrate(force_start))?;
         }
         Some(Commands::Healthcheck {
             check_all,
@@ -231,7 +239,7 @@ async fn main() -> anyhow::Result<()> {
         }) => {
             let (check_db, check_server) =
                 healthcheck::normalize_checks(check_all, check_db, check_server);
-            healthcheck::health(check_db, check_server).await?;
+            with_backend!(healthcheck::health(check_db, check_server))?;
         }
         Some(Commands::Version {}) => {
             println!("{}", env!("CARGO_PKG_VERSION"));
@@ -239,12 +247,12 @@ async fn main() -> anyhow::Result<()> {
         Some(Commands::Openfga { command }) => match command {
             OpenfgaCommands::Reconcile { mode, dry_run } => {
                 print_info();
-                openfga_reconcile(mode.into(), dry_run).await?;
+                with_backend!(openfga_reconcile(mode.into(), dry_run))?;
             }
         },
         Some(Commands::ReopenBootstrap { yes }) => {
             print_info();
-            reopen_bootstrap(yes).await?;
+            with_backend!(reopen_bootstrap(yes))?;
         }
         #[cfg(feature = "open-api")]
         Some(Commands::ManagementOpenapi {}) => {
@@ -277,7 +285,7 @@ async fn main() -> anyhow::Result<()> {
         None => {
             if CONFIG_BIN.debug.auto_serve {
                 print_info();
-                serve_and_maybe_migrate(true).await?;
+                with_backend!(serve_and_maybe_migrate(true))?;
             } else {
                 // Error out if no subcommand is provided.
                 eprintln!("No subcommand provided. Use --help for more information.");
@@ -289,7 +297,7 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn serve_and_maybe_migrate(force_start: bool) -> anyhow::Result<()> {
+async fn serve_and_maybe_migrate<B: CatalogBackend>(force_start: bool) -> anyhow::Result<()> {
     // Allocator accounting: tells a genuine leak (`allocated` grows) from
     // allocator retention (`resident` grows while `allocated` is flat) from
     // THP-trapped pages (both look fine but RSS climbs). Here so that
@@ -299,14 +307,14 @@ async fn serve_and_maybe_migrate(force_start: bool) -> anyhow::Result<()> {
     tokio::spawn(lakekeeper_alloc::run(std::time::Duration::from_secs(30)));
 
     if CONFIG_BIN.debug.migrate_before_serve {
-        wait_for_db::wait_for_db(false, 15, 2, true).await?;
+        wait_for_db::wait_for_db::<B>(false, 15, 2, true).await?;
         // Never forced here: recovery is a deliberate operator action via `migrate`.
-        migrate(false).await?;
+        migrate::<B>(false).await?;
     }
-    serve(force_start).await
+    serve::<B>(force_start).await
 }
 
-async fn reopen_bootstrap(yes: bool) -> anyhow::Result<()> {
+async fn reopen_bootstrap<B: CatalogBackend>(yes: bool) -> anyhow::Result<()> {
     if !yes {
         anyhow::bail!(
             "reopen-bootstrap re-allows /management/v1/bootstrap to be called. \
@@ -314,16 +322,11 @@ async fn reopen_bootstrap(yes: bool) -> anyhow::Result<()> {
         );
     }
 
-    let write_pool = lakekeeper_storage_postgres::get_writer_pool(
-        lakekeeper_storage_postgres::config::CONFIG.to_pool_opts(),
-    )
-    .await?;
-    let catalog_state = CatalogState::from_pools(write_pool.clone(), write_pool);
+    let catalog_state = B::connect_writer().await?;
 
-    let server_id =
-        <PostgresBackend as lakekeeper::service::CatalogStore>::reopen_for_bootstrap(catalog_state)
-            .await
-            .map_err(|e| anyhow::anyhow!("reopen-bootstrap failed: {e}"))?;
+    let server_id = B::reopen_for_bootstrap(catalog_state)
+        .await
+        .map_err(|e| anyhow::anyhow!("reopen-bootstrap failed: {e}"))?;
     tracing::info!(
         "Catalog re-opened for bootstrap (server_id={server_id}). \
          Call POST /management/v1/bootstrap to seed admin/operator."
@@ -336,7 +339,7 @@ async fn reopen_bootstrap(yes: bool) -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn openfga_reconcile(
+async fn openfga_reconcile<B: CatalogBackend>(
     mode: lakekeeper_authz_openfga::ReconcileMode,
     dry_run: bool,
 ) -> anyhow::Result<()> {
@@ -347,31 +350,14 @@ async fn openfga_reconcile(
         );
     }
 
-    let pg_config = &*lakekeeper_storage_postgres::config::CONFIG;
-    let read_pool = lakekeeper_storage_postgres::get_reader_pool(
-        pg_config
-            .to_pool_opts()
-            .max_connections(pg_config.pg_read_pool_connections),
-    )
-    .await?;
-    let write_pool = lakekeeper_storage_postgres::get_writer_pool(
-        pg_config
-            .to_pool_opts()
-            .max_connections(pg_config.pg_write_pool_connections),
-    )
-    .await?;
-    let catalog_state = CatalogState::from_pools(read_pool, write_pool);
+    let catalog_state = B::connect().await?;
 
-    let server_id = <PostgresBackend as lakekeeper::service::CatalogStore>::get_server_info(
-        catalog_state.clone(),
-    )
-    .await?
-    .server_id();
+    let server_id = B::get_server_info(catalog_state.clone()).await?.server_id();
 
     let authorizer =
         lakekeeper_authz_openfga::new_authorizer_from_default_config(server_id).await?;
 
-    let lock = lakekeeper_storage_postgres::PostgresAdvisoryLock::try_acquire(
+    let lock = B::try_acquire_maintenance_lock(
         &catalog_state,
         lakekeeper_authz_openfga::RECONCILE_LOCK_KEY,
     )
@@ -382,16 +368,15 @@ async fn openfga_reconcile(
             lakekeeper_authz_openfga::RECONCILE_LOCK_KEY
         )
     })?;
-    let report =
-        lakekeeper_authz_openfga::reconcile_hierarchy_tuples_from_catalog::<PostgresBackend>(
-            catalog_state,
-            lock,
-            authorizer.client(),
-            server_id,
-            mode,
-            dry_run,
-        )
-        .await?;
+    let report = lakekeeper_authz_openfga::reconcile_hierarchy_tuples_from_catalog::<B>(
+        catalog_state,
+        lock,
+        authorizer.client(),
+        server_id,
+        mode,
+        dry_run,
+    )
+    .await?;
 
     let action = if report.dry_run { "would" } else { "did" };
     println!();
@@ -429,47 +414,28 @@ async fn openfga_reconcile(
 /// `force_idempotent_hooks` re-runs the gated, idempotent post-migration hooks regardless of what
 /// this run applied, and makes their failure fatal. See the
 /// `--force-idempotent-post-migration-hooks` help text.
-async fn migrate(force_idempotent_hooks: bool) -> anyhow::Result<()> {
+async fn migrate<B: CatalogBackend>(force_idempotent_hooks: bool) -> anyhow::Result<()> {
     tracing::info!("Migrating database...");
-    let write_pool = lakekeeper_storage_postgres::get_writer_pool(
-        lakekeeper_storage_postgres::config::CONFIG.to_pool_opts(),
-    )
-    .await?;
-
-    // Snapshotted before migrating so the post-migration hooks can tell what this run applied.
-    // Hooks that repair data must fire once per upgrade, not on every startup.
-    let applied_before =
-        lakekeeper_storage_postgres::migrations::applied_versions(&write_pool).await?;
-
-    // This embeds database migrations in the application binary so we can ensure the database
-    // is migrated correctly on startup
-    let server_id = lakekeeper_storage_postgres::migrations::migrate_core_only(&write_pool).await?;
+    let migrated = B::migrate().await?;
     tracing::info!("Database migration complete.");
 
     tracing::info!("Migrating authorizer...");
-    authorizer::migrate(server_id).await?;
+    authorizer::migrate(migrated.server_id).await?;
     tracing::info!("Authorizer migration complete.");
     tracing::info!("Running post-migration hooks...");
-    let catalog_state = CatalogState::from_pools(write_pool.clone(), write_pool.clone());
     let hook_options = lakekeeper::service::PostMigrationHookOptions {
         repair_namespace_path_casing: force_idempotent_hooks
-            || !applied_before.contains(
-                &lakekeeper_storage_postgres::migrations::NAMESPACE_PATH_CASING_REPAIR_AFTER,
-            ),
+            || migrated.namespace_path_casing_repair_pending,
         fail_on_idempotent_hook_error: force_idempotent_hooks,
     };
-    lakekeeper::service::run_post_migration_hooks::<PostgresBackend>(
-        catalog_state,
-        Vec::new(),
-        hook_options,
-    )
-    .await?;
+    lakekeeper::service::run_post_migration_hooks::<B>(migrated.state, Vec::new(), hook_options)
+        .await?;
     tracing::info!("Post-migration hooks complete.");
 
     Ok(())
 }
 
-async fn serve(force_start: bool) -> anyhow::Result<()> {
+async fn serve<B: CatalogBackend>(force_start: bool) -> anyhow::Result<()> {
     if CONFIG.serve_http_api {
         tracing::info!(
             "Starting server on {}:{}...",
@@ -487,9 +453,9 @@ async fn serve(force_start: bool) -> anyhow::Result<()> {
     let bind_addr = std::net::SocketAddr::from((CONFIG.bind_ip, CONFIG.listen_port));
     if !force_start {
         // No retries: `wait-for-db` or the orchestrator waits for a running migration.
-        wait_for_db::wait_for_db(true, 0, 0, true).await?;
+        wait_for_db::wait_for_db::<B>(true, 0, 0, true).await?;
     }
-    serve::serve_default(bind_addr).await?;
+    serve::serve_default::<B>(bind_addr).await?;
 
     Ok(())
 }
