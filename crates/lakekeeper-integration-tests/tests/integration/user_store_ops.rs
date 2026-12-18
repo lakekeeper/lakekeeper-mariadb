@@ -49,6 +49,80 @@ async fn create_or_update_user_committed(
 }
 
 #[sqlx::test]
+async fn exact_identity_user_lifecycle_preserves_trailing_spaces(pool: TestPool) {
+    migrate(&pool).await;
+    let state = test_state(&pool);
+    let alice = UserId::try_from("oidc~alice").unwrap();
+    let other = UserId::try_from("oidc~alice ").unwrap();
+
+    create_or_update_user_committed(
+        &alice,
+        "Alice",
+        None,
+        UserLastUpdatedWith::CreateEndpoint,
+        UserType::Human,
+        UserUpsertMode::Overwrite,
+        &state,
+    )
+    .await;
+    let missing = Backend::list_user(
+        Some(vec![other.clone()]),
+        None,
+        PaginationQuery::new(PageToken::NotSpecified, Some(10)),
+        state.clone(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(missing.users.len(), 0);
+
+    create_or_update_user_committed(
+        &other,
+        "Other Alice",
+        None,
+        UserLastUpdatedWith::CreateEndpoint,
+        UserType::Human,
+        UserUpsertMode::Overwrite,
+        &state,
+    )
+    .await;
+    let mut users: Vec<_> = Backend::list_user(
+        None,
+        None,
+        PaginationQuery::new(PageToken::NotSpecified, Some(10)),
+        state.clone(),
+    )
+    .await
+    .unwrap()
+    .users
+    .into_iter()
+    .map(|user| (user.id.to_string(), user.name))
+    .collect();
+    users.sort();
+    assert_eq!(
+        users,
+        vec![
+            (alice.to_string(), "Alice".to_string()),
+            (other.to_string(), "Other Alice".to_string()),
+        ]
+    );
+
+    assert!(delete_user_committed(&state, other).await.is_some());
+    let remaining = Backend::list_user(
+        None,
+        None,
+        PaginationQuery::new(PageToken::NotSpecified, Some(10)),
+        state,
+    )
+    .await
+    .unwrap()
+    .users
+    .into_iter()
+    .map(|user| (user.id, user.name))
+    .collect::<Vec<_>>();
+    assert_eq!(remaining, vec![(alice, "Alice".to_string())]);
+}
+
+#[sqlx::test]
 async fn test_create_or_update_user(pool: TestPool) {
     migrate(&pool).await;
     let state = test_state(&pool);

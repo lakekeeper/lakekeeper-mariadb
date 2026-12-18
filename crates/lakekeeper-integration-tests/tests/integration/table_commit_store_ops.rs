@@ -627,6 +627,71 @@ async fn test_commit_rewrites_only_changed_refs(pool: TestPool) {
     pretty_assertions::assert_eq!(loaded[0].table_metadata.refs(), after_move_metadata.refs());
 }
 
+#[sqlx::test]
+async fn exact_identity_table_refs_and_properties_keep_trailing_spaces(pool: TestPool) {
+    migrate(&pool).await;
+    let (previous_table_info, previous_metadata) = setup_table(pool.clone()).await;
+    let warehouse_id = previous_table_info.warehouse_id;
+    let table_id = TableId::from(previous_metadata.uuid());
+    let prev_loc = previous_table_info.metadata_location.clone().unwrap();
+
+    let snap2 = Snapshot::builder()
+        .with_snapshot_id(2)
+        .with_parent_snapshot_id(Some(1))
+        .with_timestamp_ms(chrono::Utc::now().timestamp_millis())
+        .with_sequence_number(1)
+        .with_schema_id(0)
+        .with_manifest_list("/snap-2.avro")
+        .with_summary(Summary {
+            operation: Operation::Append,
+            additional_properties: HashMap::new(),
+        })
+        .build();
+    let commit = commit_on(&previous_metadata, Some(&prev_loc), "metadata2.json", |b| {
+        b.set_branch_snapshot(snapshot_1(), "main")
+            .unwrap()
+            .set_branch_snapshot(snap2, "dev ")
+            .unwrap()
+            .set_ref(
+                "dev",
+                SnapshotReference {
+                    snapshot_id: 1,
+                    retention: SnapshotRetention::branch(None, None, None),
+                },
+            )
+            .unwrap()
+            .set_properties(HashMap::from([
+                ("prop".to_string(), "one".to_string()),
+                ("prop ".to_string(), "two".to_string()),
+            ]))
+            .unwrap()
+    });
+    let expected = commit.new_metadata.clone();
+    let mut t = WriteTransaction::<Backend>::begin(test_state(&pool))
+        .await
+        .unwrap();
+    commit_table_transaction_in(warehouse_id, vec![commit], &mut t)
+        .await
+        .unwrap();
+    t.commit().await.unwrap();
+
+    let mut t = WriteTransaction::<Backend>::begin(test_state(&pool))
+        .await
+        .unwrap();
+    let loaded = load_tables(
+        warehouse_id,
+        [table_id],
+        false,
+        &LoadTableFilters::default(),
+        &mut t,
+    )
+    .await
+    .unwrap();
+    t.commit().await.unwrap();
+    pretty_assertions::assert_eq!(loaded[0].table_metadata.refs(), expected.refs());
+    pretty_assertions::assert_eq!(loaded[0].table_metadata.properties(), expected.properties());
+}
+
 /// A commit that applies `change` to `base`, read from `base_location` (`None` for a
 /// staged table), and writes `file_name` in the table's metadata directory.
 pub(crate) fn commit_on(

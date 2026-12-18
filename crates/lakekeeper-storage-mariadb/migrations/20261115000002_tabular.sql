@@ -1,7 +1,7 @@
 CREATE TABLE tabular (
     tabular_id UUID NOT NULL,
     namespace_id UUID NOT NULL,
-    name VARCHAR(255) NOT NULL COLLATE utf8mb4_uca1400_as_ci,
+    name VARCHAR(255) NOT NULL COLLATE utf8mb4_0900_as_ci,
     typ ENUM('table', 'view', 'generic-table') NOT NULL,
     metadata_location TEXT NULL,
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -17,7 +17,7 @@ CREATE TABLE tabular (
     -- Compact JSON of the namespace name; follows namespace renames through the foreign key.
     -- Nullable because MariaDB allows neither NOT NULL nor a CHECK on a column that an
     -- ON UPDATE CASCADE foreign key writes; inserts always set it.
-    tabular_namespace_name VARCHAR(700) NULL COLLATE utf8mb4_uca1400_as_ci,
+    tabular_namespace_name VARCHAR(700) NULL COLLATE utf8mb4_0900_as_ci,
     PRIMARY KEY (warehouse_id, tabular_id),
     CONSTRAINT tabular_metadata_location_check CHECK (
         (typ = 'view' AND metadata_location IS NOT NULL) OR typ IN ('table', 'generic-table')
@@ -32,7 +32,7 @@ CREATE TABLE tabular (
         REFERENCES namespace (warehouse_id, namespace_id, namespace_path) ON UPDATE CASCADE,
     INDEX tabular_warehouse_id_location_idx (warehouse_id, fs_location(255)),
     INDEX tabular_warehouse_namespace_created_at_idx (warehouse_id, namespace_id, created_at, tabular_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 -- One row per location lock key (see `ensure_location_available`). A create upserts the keys of
 -- its location and holds their row locks until it commits, so creates at colliding locations
@@ -43,7 +43,7 @@ CREATE TABLE tabular_location_lock (
     PRIMARY KEY (warehouse_id, lock_key),
     CONSTRAINT tabular_location_lock_warehouse_id_fkey FOREIGN KEY (warehouse_id)
         REFERENCES warehouse (warehouse_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE `table` (
     table_id UUID NOT NULL DEFAULT (UUID_V7()),
@@ -60,7 +60,7 @@ CREATE TABLE `table` (
     PRIMARY KEY (warehouse_id, table_id),
     CONSTRAINT table_tabular_ident_fk FOREIGN KEY (warehouse_id, table_id)
         REFERENCES tabular (warehouse_id, tabular_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE table_properties (
     table_id UUID NOT NULL,
@@ -72,7 +72,7 @@ CREATE TABLE table_properties (
     PRIMARY KEY (warehouse_id, table_id, `key`),
     CONSTRAINT table_properties_table_id_fkey FOREIGN KEY (warehouse_id, table_id)
         REFERENCES `table` (warehouse_id, table_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE view (
     view_id UUID NOT NULL DEFAULT (UUID_V7()),
@@ -83,7 +83,7 @@ CREATE TABLE view (
     PRIMARY KEY (warehouse_id, view_id),
     CONSTRAINT view_tabular_ident_fk FOREIGN KEY (warehouse_id, view_id)
         REFERENCES tabular (warehouse_id, tabular_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE view_properties (
     view_id UUID NOT NULL,
@@ -95,7 +95,7 @@ CREATE TABLE view_properties (
     PRIMARY KEY (warehouse_id, view_id, `key`),
     CONSTRAINT view_properties_view_id_fkey FOREIGN KEY (warehouse_id, view_id)
         REFERENCES view (warehouse_id, view_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE generic_table (
     warehouse_id UUID NOT NULL,
@@ -108,7 +108,7 @@ CREATE TABLE generic_table (
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6) NULL ON UPDATE CURRENT_TIMESTAMP(6),
     PRIMARY KEY (warehouse_id, generic_table_id),
-    CONSTRAINT generic_table_format_check CHECK ((format COLLATE utf8mb4_bin) REGEXP '^[a-z][a-z0-9_-]{0,63}$'),
+    CONSTRAINT generic_table_format_check CHECK ((format COLLATE utf8mb4_nopad_bin) REGEXP '^[a-z][a-z0-9_-]{0,63}$'),
     CONSTRAINT generic_table_schema_info_check CHECK (
         schema_info IS NULL OR (JSON_VALID(schema_info) AND LENGTH(schema_info) <= 1048576)
     ),
@@ -117,7 +117,7 @@ CREATE TABLE generic_table (
     ),
     CONSTRAINT generic_table_warehouse_id_generic_table_id_fkey FOREIGN KEY (warehouse_id, generic_table_id)
         REFERENCES tabular (warehouse_id, tabular_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TRIGGER generic_table_increment_version BEFORE UPDATE ON generic_table FOR EACH ROW
     SET NEW.version = IF(
@@ -138,7 +138,7 @@ CREATE TABLE generic_table_properties (
     CONSTRAINT generic_table_properties_warehouse_id_generic_table_id_fkey
         FOREIGN KEY (warehouse_id, generic_table_id)
         REFERENCES generic_table (warehouse_id, generic_table_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE tabular_field (
     warehouse_id UUID NOT NULL,
@@ -147,7 +147,7 @@ CREATE TABLE tabular_field (
     PRIMARY KEY (warehouse_id, tabular_id, field_id),
     CONSTRAINT tabular_field_warehouse_id_tabular_id_fkey FOREIGN KEY (warehouse_id, tabular_id)
         REFERENCES tabular (warehouse_id, tabular_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE schema_field (
     warehouse_id UUID NOT NULL,
@@ -175,7 +175,7 @@ CREATE TABLE schema_field (
         REFERENCES tabular (warehouse_id, tabular_id) ON DELETE CASCADE,
     INDEX schema_field_assembly (warehouse_id, tabular_id, schema_id, parent_field_id, ordinal),
     INDEX schema_field_by_field (warehouse_id, tabular_id, field_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 -- Removes a column once no schema references it (Postgres: statement-level trigger).
 CREATE TRIGGER schema_field_gc AFTER DELETE ON schema_field FOR EACH ROW

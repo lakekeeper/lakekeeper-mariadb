@@ -37,7 +37,7 @@ use crate::{
 /// `IN` over the JSON array of ids bound at its place.
 const IN_IDS: &str = "IN (SELECT id FROM JSON_TABLE(?, '$[*]' COLUMNS (id CHAR(36) PATH '$')) ji)";
 /// `IN` over the JSON array of strings bound at its place.
-const IN_STRINGS: &str = "IN (SELECT s COLLATE utf8mb4_bin
+const IN_STRINGS: &str = "IN (SELECT s COLLATE utf8mb4_nopad_bin
     FROM JSON_TABLE(?, '$[*]' COLUMNS (s VARCHAR(255) PATH '$')) js)";
 
 fn strings_json(values: &[String]) -> String {
@@ -1388,7 +1388,7 @@ fn members_page(
 
 /// The keyset condition and order of a role-members page, after the `m` rows.
 const MEMBERS_PAGE_TAIL: &str = "WHERE ? IS NULL
-         OR (m.created_at, m.member_type, m.member_id) > (?, ? COLLATE utf8mb4_bin, ? COLLATE utf8mb4_bin)
+         OR (m.created_at, m.member_type, m.member_id) > (?, ? COLLATE utf8mb4_nopad_bin, ? COLLATE utf8mb4_nopad_bin)
      ORDER BY m.created_at, m.member_type, m.member_id
      LIMIT ?";
 
@@ -1410,8 +1410,8 @@ pub(crate) async fn list_direct_role_members_page(
     // `AssertSqlSafe`: only constants are interpolated.
     let rows = sqlx::query(AssertSqlSafe(format!(
         "SELECT m.* FROM (
-             SELECT ra.created_at, 'user' COLLATE utf8mb4_bin AS member_type,
-                 ra.user_id COLLATE utf8mb4_bin AS member_id,
+             SELECT ra.created_at, 'user' COLLATE utf8mb4_nopad_bin AS member_type,
+                 ra.user_id COLLATE utf8mb4_nopad_bin AS member_id,
                  u.name AS user_name, u.email AS user_email, u.user_type,
                  NULL AS role_provider_id, NULL AS role_source_id, NULL AS role_name
              FROM role_assignment ra
@@ -1419,8 +1419,8 @@ pub(crate) async fn list_direct_role_members_page(
              INNER JOIN users u ON u.id = ra.user_id
              WHERE ra.role_id = ? AND r.project_id = ? AND ?
            UNION ALL
-             SELECT rm.created_at, 'role' COLLATE utf8mb4_bin,
-                 CAST(rm.member_role_id AS CHAR) COLLATE utf8mb4_bin,
+             SELECT rm.created_at, 'role' COLLATE utf8mb4_nopad_bin,
+                 CAST(rm.member_role_id AS CHAR) COLLATE utf8mb4_nopad_bin,
                  NULL, NULL, NULL, r.provider_id, r.source_id, r.name
              FROM role_membership rm
              INNER JOIN role r ON r.id = rm.member_role_id
@@ -1470,8 +1470,8 @@ pub(crate) async fn list_transitive_role_members_page(
                  INNER JOIN descendants d ON rm.parent_role_id = d.role_id
          )
          SELECT m.* FROM (
-             SELECT DISTINCT u.created_at, 'user' COLLATE utf8mb4_bin AS member_type,
-                 u.id COLLATE utf8mb4_bin AS member_id,
+             SELECT DISTINCT u.created_at, 'user' COLLATE utf8mb4_nopad_bin AS member_type,
+                 u.id COLLATE utf8mb4_nopad_bin AS member_id,
                  u.name AS user_name, u.email AS user_email, u.user_type,
                  NULL AS role_provider_id, NULL AS role_source_id, NULL AS role_name
              FROM role_assignment ra
@@ -1479,8 +1479,8 @@ pub(crate) async fn list_transitive_role_members_page(
              INNER JOIN users u ON u.id = ra.user_id
              WHERE ra.role_id IN (SELECT role_id FROM descendants) AND r.project_id = ? AND ?
            UNION ALL
-             SELECT r.created_at, 'role' COLLATE utf8mb4_bin,
-                 CAST(r.id AS CHAR) COLLATE utf8mb4_bin,
+             SELECT r.created_at, 'role' COLLATE utf8mb4_nopad_bin,
+                 CAST(r.id AS CHAR) COLLATE utf8mb4_nopad_bin,
                  NULL, NULL, NULL, r.provider_id, r.source_id, r.name
              FROM descendants d INNER JOIN role r ON r.id = d.role_id
              WHERE d.role_id <> ? AND r.project_id = ? AND ?

@@ -297,8 +297,8 @@ pub(crate) async fn search_role(
          WHERE project_id = ?
          ORDER BY
              CASE WHEN CAST(id AS CHAR) = ? THEN 1 WHEN source_id = ? THEN 2 ELSE 3 END,
-             LOCATE(? COLLATE utf8mb4_uca1400_as_ci, name COLLATE utf8mb4_uca1400_as_ci) = 0,
-             LOCATE(? COLLATE utf8mb4_uca1400_as_ci, name COLLATE utf8mb4_uca1400_as_ci),
+             LOCATE(? COLLATE utf8mb4_0900_as_ci, name COLLATE utf8mb4_0900_as_ci) = 0,
+             LOCATE(? COLLATE utf8mb4_0900_as_ci, name COLLATE utf8mb4_0900_as_ci),
              CHAR_LENGTH(name), name
          LIMIT 10"
     )))

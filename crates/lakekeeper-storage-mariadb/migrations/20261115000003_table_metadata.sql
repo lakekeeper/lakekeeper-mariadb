@@ -7,7 +7,7 @@ CREATE TABLE table_schema (
     PRIMARY KEY (warehouse_id, table_id, schema_id),
     CONSTRAINT table_schema_table_id_fkey FOREIGN KEY (warehouse_id, table_id)
         REFERENCES `table` (warehouse_id, table_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE table_current_schema (
     table_id UUID NOT NULL,
@@ -18,7 +18,7 @@ CREATE TABLE table_current_schema (
     PRIMARY KEY (warehouse_id, table_id),
     CONSTRAINT table_current_schema_table_id_schema_id_fkey FOREIGN KEY (warehouse_id, table_id, schema_id)
         REFERENCES table_schema (warehouse_id, table_id, schema_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE table_partition_spec (
     partition_spec_id INT NOT NULL,
@@ -30,7 +30,7 @@ CREATE TABLE table_partition_spec (
     PRIMARY KEY (warehouse_id, table_id, partition_spec_id),
     CONSTRAINT table_partition_spec_table_id_fkey FOREIGN KEY (warehouse_id, table_id)
         REFERENCES `table` (warehouse_id, table_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE table_default_partition_spec (
     table_id UUID NOT NULL,
@@ -42,7 +42,7 @@ CREATE TABLE table_default_partition_spec (
     CONSTRAINT table_default_partition_spec_table_id_partition_spec_id_fkey
         FOREIGN KEY (warehouse_id, table_id, partition_spec_id)
         REFERENCES table_partition_spec (warehouse_id, table_id, partition_spec_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE table_sort_order (
     sort_order_id BIGINT NOT NULL,
@@ -54,7 +54,7 @@ CREATE TABLE table_sort_order (
     PRIMARY KEY (warehouse_id, table_id, sort_order_id),
     CONSTRAINT table_sort_order_table_id_fkey FOREIGN KEY (warehouse_id, table_id)
         REFERENCES `table` (warehouse_id, table_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE table_default_sort_order (
     table_id UUID NOT NULL,
@@ -66,7 +66,7 @@ CREATE TABLE table_default_sort_order (
     CONSTRAINT table_default_sort_order_table_id_sort_order_id_fkey
         FOREIGN KEY (warehouse_id, table_id, sort_order_id)
         REFERENCES table_sort_order (warehouse_id, table_id, sort_order_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE table_snapshot (
     snapshot_id BIGINT NOT NULL,
@@ -88,7 +88,7 @@ CREATE TABLE table_snapshot (
         REFERENCES `table` (warehouse_id, table_id) ON DELETE CASCADE,
     CONSTRAINT table_snapshot_table_id_schema_id_fkey FOREIGN KEY (warehouse_id, table_id, schema_id)
         REFERENCES table_schema (warehouse_id, table_id, schema_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE table_refs (
     table_id UUID NOT NULL,
@@ -103,7 +103,7 @@ CREATE TABLE table_refs (
         REFERENCES `table` (warehouse_id, table_id) ON DELETE CASCADE,
     CONSTRAINT table_refs_table_id_snapshot_id_fkey FOREIGN KEY (warehouse_id, table_id, snapshot_id)
         REFERENCES table_snapshot (warehouse_id, table_id, snapshot_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE table_snapshot_log (
     sequence_number BIGINT NOT NULL AUTO_INCREMENT,
@@ -118,7 +118,7 @@ CREATE TABLE table_snapshot_log (
     INDEX table_snapshot_log_sequence_number_idx (sequence_number),
     CONSTRAINT table_snapshot_log_table_id_fkey FOREIGN KEY (warehouse_id, table_id)
         REFERENCES `table` (warehouse_id, table_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE table_metadata_log (
     sequence_number BIGINT NOT NULL AUTO_INCREMENT,
@@ -133,7 +133,7 @@ CREATE TABLE table_metadata_log (
     INDEX table_metadata_log_sequence_number_idx (sequence_number),
     CONSTRAINT table_metadata_log_table_id_fkey FOREIGN KEY (warehouse_id, table_id)
         REFERENCES `table` (warehouse_id, table_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE table_statistics (
     snapshot_id BIGINT NOT NULL,
@@ -149,7 +149,7 @@ CREATE TABLE table_statistics (
     PRIMARY KEY (warehouse_id, table_id, snapshot_id),
     CONSTRAINT table_statistics_table_id_snapshot_id_fkey FOREIGN KEY (warehouse_id, table_id, snapshot_id)
         REFERENCES table_snapshot (warehouse_id, table_id, snapshot_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE partition_statistics (
     snapshot_id BIGINT NOT NULL,
@@ -164,7 +164,7 @@ CREATE TABLE partition_statistics (
         REFERENCES `table` (warehouse_id, table_id) ON DELETE CASCADE,
     CONSTRAINT partition_statistics_table_id_snapshot_id_fkey FOREIGN KEY (warehouse_id, table_id, snapshot_id)
         REFERENCES table_snapshot (warehouse_id, table_id, snapshot_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE table_encryption_keys (
     warehouse_id UUID NOT NULL,
@@ -178,4 +178,4 @@ CREATE TABLE table_encryption_keys (
     PRIMARY KEY (warehouse_id, table_id, key_id),
     CONSTRAINT table_encryption_keys_table_id_fkey FOREIGN KEY (warehouse_id, table_id)
         REFERENCES `table` (warehouse_id, table_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;

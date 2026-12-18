@@ -54,6 +54,74 @@ fn no_pagination() -> PaginationQuery {
 // ─── apply / list ─────────────────────────────────────────────────────────
 
 #[sqlx::test]
+async fn exact_identity_grants_do_not_cross_trailing_space_users(pool: TestPool) {
+    migrate(&pool).await;
+    let alice = seed_user(&pool, "oidc~alice").await;
+    let first = user_spec(&alice, GrantResource::Server, "admin");
+    let second = user_spec("oidc~alice ", GrantResource::Server, "operator");
+    let mut txn = Conn::begin(&pool).await;
+    insert_grants(std::slice::from_ref(&first), &mut txn)
+        .await
+        .unwrap();
+    txn.commit().await.unwrap();
+
+    let missing = list_grants(
+        &GrantFilter::on(GrantResource::Server, Some(second.principal.clone())),
+        no_pagination(),
+        &pool,
+    )
+    .await
+    .unwrap();
+    assert_eq!(missing.grants.len(), 0);
+    assert_eq!(
+        list_grants_on_resources(
+            std::slice::from_ref(&second.principal),
+            &[GrantResource::Server],
+            &pool,
+        )
+        .await
+        .unwrap(),
+        Vec::new()
+    );
+
+    seed_user(&pool, "oidc~alice ").await;
+    let mut txn = Conn::begin(&pool).await;
+    insert_grants(std::slice::from_ref(&second), &mut txn)
+        .await
+        .unwrap();
+    txn.commit().await.unwrap();
+    for spec in [&first, &second] {
+        assert_eq!(
+            list_grants_on_resources(
+                std::slice::from_ref(&spec.principal),
+                &[GrantResource::Server],
+                &pool,
+            )
+            .await
+            .unwrap(),
+            vec![spec.clone()]
+        );
+    }
+
+    let mut txn = Conn::begin(&pool).await;
+    let removed = delete_grants_for_user(&UserId::try_from("oidc~alice ").unwrap(), &mut txn)
+        .await
+        .unwrap();
+    txn.commit().await.unwrap();
+    assert_eq!(removed, vec![second]);
+    assert_eq!(
+        list_grants_on_resources(
+            std::slice::from_ref(&first.principal),
+            &[GrantResource::Server],
+            &pool,
+        )
+        .await
+        .unwrap(),
+        vec![first]
+    );
+}
+
+#[sqlx::test]
 async fn apply_reports_the_exact_delta_and_is_idempotent(pool: TestPool) {
     migrate(&pool).await;
     let user = seed_user(&pool, "oidc~alice").await;

@@ -45,7 +45,7 @@ CREATE TABLE task (
     INDEX task_queue_name_status_idx (queue_name, status, scheduled_for, task_id, resource_demand),
     INDEX task_warehouse_entity_id_queue_idx (warehouse_id, entity_id, queue_name),
     INDEX task_warehouse_queue_created_at_idx (warehouse_id, queue_name, created_at DESC)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE task_log (
     task_id UUID NOT NULL,
@@ -87,7 +87,7 @@ CREATE TABLE task_log (
     INDEX task_log_warehouse_created_at_id_attempt_idx (warehouse_id, task_created_at DESC),
     INDEX task_log_warehouse_id_entity_type_entity_id_idx (warehouse_id, entity_type, entity_id, task_created_at DESC),
     INDEX task_log_warehouse_queue_created_at_idx (warehouse_id, queue_name, task_created_at DESC)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE task_config (
     task_config_id UUID NOT NULL DEFAULT (UUID_V7()) PRIMARY KEY,
@@ -102,7 +102,7 @@ CREATE TABLE task_config (
     CONSTRAINT task_config_project_id_warehouse_id_queue_name_key UNIQUE (project_id, warehouse_key, queue_name),
     CONSTRAINT task_config_project_id_fkey FOREIGN KEY (project_id) REFERENCES project (project_id) ON DELETE CASCADE,
     CONSTRAINT task_config_warehouse_id_fkey FOREIGN KEY (warehouse_id) REFERENCES warehouse (warehouse_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 -- UUID v5 of the schedule's scope, identical to Postgres `task_schedule_id()`.
 CREATE FUNCTION task_schedule_id(project_id VARCHAR(255), warehouse_id UUID, queue_name VARCHAR(255), schedule_key VARCHAR(512))
@@ -146,7 +146,7 @@ CREATE TABLE task_schedule (
     INDEX task_schedule_due_idx (enabled, next_run_at),
     INDEX task_schedule_scope_idx (project_id, warehouse_id, queue_name, schedule_key(200)),
     INDEX task_schedule_warehouse_idx (warehouse_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 -- `task_schedule_id_check`: the id of a schedule is derived from its scope. Triggers check it,
 -- because a CHECK cannot call a stored function.

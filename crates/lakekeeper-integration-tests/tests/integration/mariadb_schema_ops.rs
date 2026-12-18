@@ -91,3 +91,44 @@ async fn tag_values_keep_trailing_spaces_and_names_may_have_256_characters(pool:
             .unwrap();
     assert_eq!(values, vec!["public".to_string(), "public ".to_string()]);
 }
+
+#[sqlx::test]
+async fn schema_uses_only_no_pad_collations(pool: TestPool) {
+    migrate(&pool).await;
+    let unexpected: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT TABLE_NAME, COLUMN_NAME, COLLATION_NAME
+         FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE()
+           AND COLLATION_NAME IS NOT NULL
+           AND DATA_TYPE IN ('varchar', 'text', 'char', 'enum')
+           AND TABLE_NAME <> '_sqlx_migrations'
+           AND COLLATION_NAME NOT IN ('utf8mb4_nopad_bin', 'utf8mb4_0900_as_ci')
+         ORDER BY TABLE_NAME, COLUMN_NAME",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(unexpected, Vec::new());
+
+    let ci_columns: Vec<(String, String)> = sqlx::query_as(
+        "SELECT TABLE_NAME, COLUMN_NAME
+         FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE()
+           AND TABLE_NAME NOT IN ('_sqlx_migrations', 'active_tabulars', 'active_tables', 'active_views')
+           AND COLLATION_NAME = 'utf8mb4_0900_as_ci'
+         ORDER BY TABLE_NAME, COLUMN_NAME",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        ci_columns,
+        vec![
+            ("grant_assignment".to_string(), "namespace_name".to_string()),
+            ("namespace".to_string(), "namespace_path".to_string()),
+            ("tabular".to_string(), "name".to_string()),
+            ("tabular".to_string(), "tabular_namespace_name".to_string()),
+            ("warehouse".to_string(), "warehouse_name".to_string()),
+        ]
+    );
+}

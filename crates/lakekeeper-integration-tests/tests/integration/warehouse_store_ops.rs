@@ -34,8 +34,8 @@ async fn test_get_warehouse_by_name(pool: TestPool) {
         initialize_warehouse(state.clone(), None, Some(&project_id), None, true).await;
 
     let fetched_warehouse = Backend::get_warehouse_by_name(
-        "test_warehouse",
-        &Arc::new(project_id),
+        "TEST_WAREHOUSE",
+        &Arc::new(project_id.clone()),
         WarehouseStatus::active(),
         state.clone(),
     )
@@ -46,6 +46,15 @@ async fn test_get_warehouse_by_name(pool: TestPool) {
         Some(warehouse_id),
         fetched_warehouse.map(|w| w.warehouse_id)
     );
+    let spaced_warehouse = Backend::get_warehouse_by_name(
+        "test_warehouse ",
+        &Arc::new(project_id),
+        WarehouseStatus::active(),
+        state.clone(),
+    )
+    .await
+    .unwrap();
+    assert!(spaced_warehouse.is_none());
 }
 
 #[sqlx::test]

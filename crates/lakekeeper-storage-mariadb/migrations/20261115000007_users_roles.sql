@@ -8,13 +8,13 @@ CREATE TABLE users (
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6) NULL ON UPDATE CURRENT_TIMESTAMP(6),
     INDEX users_created_at_id_idx (created_at, id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE role (
     id UUID NOT NULL PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
     -- Lower-cased name: role names are unique per project ignoring case.
-    name_lower VARCHAR(255) COLLATE utf8mb4_bin AS (LOWER(name)) STORED,
+    name_lower VARCHAR(255) COLLATE utf8mb4_nopad_bin AS (LOWER(name)) STORED,
     description TEXT NULL,
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6) NULL ON UPDATE CURRENT_TIMESTAMP(6),
@@ -26,7 +26,7 @@ CREATE TABLE role (
     CONSTRAINT unique_role_name_in_project UNIQUE (project_id, name_lower),
     CONSTRAINT role_project_id_fkey FOREIGN KEY (project_id) REFERENCES project (project_id),
     INDEX role_project_created_id_idx (project_id, created_at, id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TRIGGER role_increment_version BEFORE UPDATE ON role FOR EACH ROW
     SET NEW.version = IF(
@@ -45,7 +45,7 @@ CREATE TABLE role_membership (
     CONSTRAINT role_membership_member_fkey FOREIGN KEY (member_role_id) REFERENCES role (id) ON DELETE CASCADE,
     CONSTRAINT role_membership_parent_fkey FOREIGN KEY (parent_role_id) REFERENCES role (id) ON DELETE CASCADE,
     INDEX role_membership_member_idx (member_role_id, parent_role_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 -- One row per project whose role memberships were written. Adding members upserts the
 -- project's row and holds its lock until commit, so concurrent adds serialize and cannot
@@ -54,13 +54,13 @@ CREATE TABLE role_membership_lock (
     project_id VARCHAR(255) NOT NULL PRIMARY KEY,
     CONSTRAINT role_membership_lock_project_id_fkey FOREIGN KEY (project_id)
         REFERENCES project (project_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE role_members_sync (
     role_id UUID NOT NULL PRIMARY KEY,
     synced_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     CONSTRAINT role_members_sync_role_fkey FOREIGN KEY (role_id) REFERENCES role (id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE role_assignment (
     role_id UUID NOT NULL,
@@ -70,7 +70,7 @@ CREATE TABLE role_assignment (
     CONSTRAINT role_assignment_role_id_fkey FOREIGN KEY (role_id) REFERENCES role (id) ON DELETE CASCADE,
     CONSTRAINT role_assignment_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     INDEX role_assignment_role_id_idx (role_id, user_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE role_assignment_sync (
     user_id VARCHAR(255) NOT NULL,
@@ -80,4 +80,4 @@ CREATE TABLE role_assignment_sync (
     PRIMARY KEY (user_id, project_id, provider_id),
     CONSTRAINT role_assignment_sync_project_fkey FOREIGN KEY (project_id) REFERENCES project (project_id) ON DELETE CASCADE,
     CONSTRAINT role_assignment_sync_user_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;

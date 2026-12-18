@@ -59,7 +59,7 @@ impl MariaDbStatisticsSink {
     ) -> lakekeeper::api::Result<()> {
         let projects: Vec<String> = stats.keys().map(ToString::to_string).collect();
         let existing: HashSet<String> = sqlx::query_scalar(
-            "SELECT project_id FROM project WHERE project_id IN (SELECT p COLLATE utf8mb4_bin
+            "SELECT project_id FROM project WHERE project_id IN (SELECT p COLLATE utf8mb4_nopad_bin
                  FROM JSON_TABLE(?, '$[*]' COLUMNS (p VARCHAR(255) PATH '$')) j)",
         )
         .bind(serde_json::to_string(&projects).unwrap_or_default())
@@ -70,7 +70,7 @@ impl MariaDbStatisticsSink {
         .collect();
         let warehouse_ids: HashMap<(String, String), Uuid> = sqlx::query(
             "SELECT project_id, warehouse_name, warehouse_id FROM warehouse
-             WHERE project_id IN (SELECT p COLLATE utf8mb4_bin
+             WHERE project_id IN (SELECT p COLLATE utf8mb4_nopad_bin
                  FROM JSON_TABLE(?, '$[*]' COLUMNS (p VARCHAR(255) PATH '$')) j)",
         )
         .bind(serde_json::to_string(&projects).unwrap_or_default())

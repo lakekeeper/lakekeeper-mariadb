@@ -7,7 +7,7 @@ CREATE TABLE view_schema (
     CONSTRAINT unique_schema_per_view PRIMARY KEY (warehouse_id, view_id, schema_id),
     CONSTRAINT view_schema_view_id_fkey FOREIGN KEY (warehouse_id, view_id)
         REFERENCES view (warehouse_id, view_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE view_version (
     view_id UUID NOT NULL,
@@ -25,7 +25,7 @@ CREATE TABLE view_version (
         REFERENCES namespace (namespace_id),
     CONSTRAINT view_version_view_id_schema_id_fkey FOREIGN KEY (warehouse_id, view_id, schema_id)
         REFERENCES view_schema (warehouse_id, view_id, schema_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE current_view_metadata_version (
     view_id UUID NOT NULL,
@@ -38,7 +38,7 @@ CREATE TABLE current_view_metadata_version (
         REFERENCES view (warehouse_id, view_id) ON DELETE CASCADE,
     CONSTRAINT current_view_metadata_version_view_id_version_id_fkey FOREIGN KEY (warehouse_id, view_id, version_id)
         REFERENCES view_version (warehouse_id, view_id, version_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE view_representation (
     view_representation_id UUID NOT NULL DEFAULT (UUID_V7()),
@@ -54,7 +54,7 @@ CREATE TABLE view_representation (
     CONSTRAINT view_representation_view_id_view_version_id_fkey FOREIGN KEY (warehouse_id, view_id, view_version_id)
         REFERENCES view_version (warehouse_id, view_id, version_id) ON DELETE CASCADE,
     INDEX view_representation_view_id_version_id_idx (warehouse_id, view_id, view_version_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;
 
 CREATE TABLE view_version_log (
     view_id UUID NOT NULL,
@@ -66,4 +66,4 @@ CREATE TABLE view_version_log (
     PRIMARY KEY (warehouse_id, view_id, version_id, `timestamp`),
     CONSTRAINT view_version_log_view_id_version_id_fkey FOREIGN KEY (warehouse_id, view_id, version_id)
         REFERENCES view_version (warehouse_id, view_id, version_id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_nopad_bin;

@@ -404,7 +404,7 @@ async fn require_users_exist(
     user_ids.sort_unstable();
     user_ids.dedup();
     let found: Vec<String> = sqlx::query_scalar(
-        "SELECT id FROM users WHERE id IN (SELECT i COLLATE utf8mb4_bin
+        "SELECT id FROM users WHERE id IN (SELECT i COLLATE utf8mb4_nopad_bin
              FROM JSON_TABLE(?, '$[*]' COLUMNS (i VARCHAR(255) PATH '$')) ji)",
     )
     .bind(serde_json::to_string(&user_ids).unwrap_or_default())

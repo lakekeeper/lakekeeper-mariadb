@@ -181,7 +181,7 @@ async fn rows_with_parents(
 > {
     let requested_join = if requested_json.is_some() {
         "LEFT JOIN JSON_TABLE(?, '$[*]' COLUMNS (req VARCHAR(700) PATH '$')) r
-             ON n.namespace_path = r.req COLLATE utf8mb4_uca1400_as_ci"
+             ON n.namespace_path = r.req COLLATE utf8mb4_0900_as_ci"
     } else {
         ""
     };
@@ -326,7 +326,7 @@ pub(crate) async fn get_namespaces_by_name(
     let requested_prefixes = prefixes_json(requested.iter().copied());
     rows_with_parents(
         warehouse_id,
-        "t.namespace_path IN (SELECT p COLLATE utf8mb4_uca1400_as_ci
+        "t.namespace_path IN (SELECT p COLLATE utf8mb4_0900_as_ci
              FROM JSON_TABLE(?, '$[*]' COLUMNS (p VARCHAR(700) PATH '$')) j)",
         move |q| q.bind(requested_paths),
         Some(&requested_prefixes),
