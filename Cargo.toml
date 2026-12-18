@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/lakekeeper-bin",
+    "crates/lakekeeper-integration-tests",
     "crates/lakekeeper-storage-mariadb",
 ]
 resolver = "2"
@@ -15,14 +16,33 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 aes-gcm = "0.10.3"
+assert-json-diff = "2.0.2"
+async-channel = "2.3.1"
+axum-prometheus = "0.9.0"
+aws-sdk-s3 = { version = "1.121", default-features = false, features = [
+    "http-1x",
+    "default-https-client",
+    "rt-tokio",
+] }
 base64 = "0.22.1"
+bytes = "1.10"
 chrono = "^0.4"
 derive_more = { version = "^2.0.0", features = ["from", "debug"] }
 fastrand = "2.3.0"
+futures = "^0.3"
+hostname = "0.4.0"
+http-body-util = "^0.1"
 iceberg = { git = "https://github.com/lakekeeper/iceberg-rust.git", rev = "42cab5d673f796fd4888fd1fec1fc89dccfbb2db" }
 iso8601 = "0.6.2"
+itertools = "0.14.0"
+maplit = "1.0.2"
+metrics = "0.24"
+mockall = "0.14.0"
+pastey = "0.2.1"
+pretty_assertions = "~1.4"
 serde_json = { version = "^1.0", features = ["raw_value"] }
 sha2 = "0.10.9"
+similar = "3.0.0"
 sqlx = { version = "0.9.0", default-features = false, features = [
     "runtime-tokio",
     "tls-rustls",
@@ -33,11 +53,16 @@ sqlx = { version = "0.9.0", default-features = false, features = [
     "chrono",
 ] }
 strum = { version = "0.27.0", features = ["derive"] }
+tempfile = "3.20"
 thiserror = "2.0.0"
 tokio = { version = "1.41", default-features = false, features = ["signal", "rt-multi-thread", "macros", "time"] }
+tower = "^0.5"
 tracing = { version = "^0.1.41", features = ["attributes", "valuable"] }
+tracing-test = "0.2.5"
 tryhard = "0.5.1"
 typed-builder = "^0.23.0"
+url = { version = "2.5.9", features = ["serde"] }
+utoipa = { version = "5.4.0", features = ["axum_extras", "chrono", "url", "uuid", "yaml", "rc_schema"] }
 uuid = { version = "^1.6", features = ["serde", "v4", "v5", "v7"] }
 xxhash-rust = { version = "0.8.12", features = ["xxh3"] }
 # Lakekeeper crates. Keep all of them on the same tag. The `upstream-watch` workflow reads it.
